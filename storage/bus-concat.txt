@@ -1,0 +1,3 @@
+file 'C:/Users/USER/Desktop/Lern-projects/busbooking/public/assets/waybus/01-orbit.mp4'
+file 'C:/Users/USER/Desktop/Lern-projects/busbooking/public/assets/waybus/02-decks.mp4'
+file 'C:/Users/USER/Desktop/Lern-projects/busbooking/public/assets/waybus/03-berth.mp4'
