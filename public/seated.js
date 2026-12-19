@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {t} from './i18n.js';
 
 // The same row and column indices drive the seat picker and eye positions.
 export function seatedVehicle(type, tools){
@@ -86,13 +87,17 @@ export function seatedVehicle(type, tools){
     else modernCoach();
 
     /**
-     * A modern single-deck intercity coach in the sleeper's style: one
-     * extruded body with a gently raked front, flush wraparound glazing, a
-     * lit destination display, luggage bays and roof-corner mirrors, in
-     * pearl white with the NhaTrip swoosh.
+     * A single-deck intercity coach from the same family as the sleeper:
+     * its midnight-blue clearcoat, plain dark glass band, cream swoosh with
+     * a gold pinstripe and big italic wordmark, but lower, with a pearl
+     * roof cap, a lit destination display and a black lamp band.
      */
     function modernCoach(){
-        const wheels=[nose+2.5,half-2.92], reach=.86;
+        const wheels=[nose+2.5,half-2.92], reach=.86, gold=0xd3935e;
+        const navy=new T.MeshPhysicalMaterial({color:0x213d84,metalness:.45,roughness:.26,clearcoat:1,clearcoatRoughness:.06,envMapIntensity:1.6});
+        const glassBand=new T.MeshPhysicalMaterial({color:0x192842,metalness:.63,roughness:.04,clearcoat:1,envMapIntensity:2.2});
+        const roofCap=pearl.clone();
+        roofCap.polygonOffset=true;roofCap.polygonOffsetFactor=-1;roofCap.polygonOffsetUnits=-1;
         const profile=new T.Shape();
         profile.moveTo(-6.9,.34);
         for(const x of wheels){
@@ -115,67 +120,107 @@ export function seatedVehicle(type, tools){
             solid.translate(0,0,-depth/2);
             exterior.add(new T.Mesh(solid,material));
         };
-        slab(profile,2*side-.12,pearl);
-        // Flush glazing: windscreen, front door and one side band.
+        slab(profile,2*side-.12,navy);
+        // Pearl roof cap over the top of the glass, front to back.
+        const cap=new T.Shape();
+        cap.moveTo(-7,3.13);
+        cap.quadraticCurveTo(-6.98,3.56,-6.45,3.56);
+        cap.lineTo(6.72,3.56);
+        cap.quadraticCurveTo(7,3.56,7,3.28);
+        cap.lineTo(7,3.16);
+        cap.lineTo(-7,3.13);
+        slab(cap,2*side-.1,roofCap);
+        // Plain flush glazing: windscreen, front door and one dark side band.
         const front=y=>-7.12+(y-1.3)*.0659-.012;
         const glazing=new T.Shape();
         glazing.moveTo(front(1.36),1.36);
-        glazing.lineTo(front(3.1),3.1);
-        glazing.lineTo(6.5,3.1);
-        glazing.quadraticCurveTo(6.66,3.1,6.66,2.94);
+        glazing.lineTo(front(3.08),3.08);
+        glazing.lineTo(6.5,3.08);
+        glazing.quadraticCurveTo(6.66,3.08,6.66,2.92);
         glazing.lineTo(6.66,2.12);
         glazing.quadraticCurveTo(6.66,1.96,6.48,1.96);
         glazing.lineTo(-5.45,1.96);
         glazing.quadraticCurveTo(-5.55,1.96,-5.55,1.82);
         glazing.lineTo(-5.55,1.36);
         glazing.lineTo(front(1.36),1.36);
-        slab(glazing,2*side-.1,tinted);
+        slab(glazing,2*side-.1,glassBand);
         details.windshield(exterior,-7.2,2.23,2.86,1.72,.12);
-        // Destination display, grille, badge, bumper and swept LED headlamps.
-        box(exterior,trim,-7.04,3.33,0,.05,.26,1.9,.03);
-        text(exterior,'NhaTrip · ភ្នំពេញ',-7.07,3.33,0,1.7,.2,-Math.PI/2,0,'bold 100px Arial');
+        // Destination display set into the pearl cap.
+        box(exterior,trim,-7.05,3.33,0,.05,.24,1.9,.03);
+        text(exterior,'NhaTrip · '+t('ភ្នំពេញ'),-7.08,3.33,0,1.7,.2,-Math.PI/2,0,'bold 100px Arial');
+        // Black lamp band with a gold bar, grille, badge, bumper and swept LED headlamps.
         box(exterior,trim,-7.2,.97,0,.04,.38,2*side-.08,.05);
         for(let j=0;j<3;j++)box(exterior,0x2c313c,-7.225,.86+j*.09,0,.012,.025,1.3);
-        box(exterior,chrome,-7.225,1.13,0,.014,.03,1.5,.01);
+        box(exterior,gold,-7.226,1.13,0,.014,.026,2*side-.34,.01);
         disk(exterior,chrome,-7.2,1.3,0,.1,.03).rotation.z=Math.PI/2;
         box(exterior,trim,-7.12,.43,0,.2,.18,2*side-.02,.06);
         for(const sign of [-1,1])headlamp(-7.2,.98,side-.4,sign,{length:.62,tall:.22});
         // Rear: tinted window with the wordmark, engine louvres, lamps, bumper; AC pod on the roof.
-        box(exterior,tinted,7.06,2.75,0,.02,.7,2*side-.5,.04);
-        text(exterior,'NhaTrip',7.075,2.75,0,1.9,.32,Math.PI/2,0,'italic bold 100px Arial');
+        box(exterior,glassBand,7.06,2.6,0,.02,.8,2*side-.5,.04);
+        text(exterior,'NhaTrip',7.075,2.6,0,1.9,.32,Math.PI/2,0,'italic bold 100px Arial');
         for(let j=0;j<6;j++)for(const z of [-.5,.5])box(exterior,trim,7.065,.8+j*.11,z,.016,.05,.86);
         box(exterior,trim,7.04,.43,0,.16,.16,2*side-.02,.06);
         box(exterior,pearl,2.4,3.66,0,3.4,.2,2.2,.09);
         const u=(x,w)=>(x+7)/14*w, v=(y,h)=>(1.95-y)/1.55*h;
         for(const sign of [-1,1]){
-            const at=sign*(side+.004);
-            const graphics=livery(sign<0,{width:2048,height:256,wordSize:78,wordAt:.56,
-                extra:(c,w,h)=>{
-                    // Luggage bay doors between the axles.
-                    c.strokeStyle='rgba(20,24,34,.45)';c.lineWidth=3;
-                    for(const x of [-3.5,-1.2,1.1])c.strokeRect(u(x,w),v(1.12,h),u(x+2.2,w)-u(x,w),v(.45,h)-v(1.12,h));
-                },
-                after:(c,w,h)=>{
-                    c.globalCompositeOperation='destination-out';
-                    for(const x of wheels){
-                        c.beginPath();
-                        c.ellipse(u(x,w),v(arch,h),reach/14*w,reach/1.55*h,0,0,Math.PI*2);
-                        c.rect(u(x-reach,w),v(arch,h),u(x+reach,w)-u(x-reach,w),h);
-                        c.fill();
-                    }
-                    c.globalCompositeOperation='source-over';
-                }});
-            const side_=new T.Mesh(new T.PlaneGeometry(14,1.55),graphics);
-            side_.position.set(0,1.175,sign*(side+.008));
-            side_.rotation.y=sign>0?0:Math.PI;
-            exterior.add(side_);
+            const at=sign*(side+.012);
+            const surface=document.createElement('canvas');
+            surface.width=2048;surface.height=256;
+            const c=surface.getContext('2d'), w=2048, h=256;
+            if(sign<0){c.translate(w,0);c.scale(-1,1)}
+            // Luggage bay doors and handles, engine louvres at the back.
+            c.strokeStyle='#0006';c.lineWidth=3;c.fillStyle='#0007';
+            for(const x of [-3.5,-1.2,1.1]){
+                c.strokeRect(u(x,w),v(1.12,h),u(x+2.2,w)-u(x,w),v(.45,h)-v(1.12,h));
+                c.fillRect(u(x+1.03,w),v(.52,h),u(x+1.17,w)-u(x+1.03,w),8);
+            }
+            for(let y=.55;y<1;y+=.07)c.fillRect(u(5.75,w),v(y,h),u(6.75,w)-u(5.75,w),5);
+            // The sleeper's cream swoosh and gold pinstripe, sweeping forward.
+            c.fillStyle='#efe5cc';
+            c.beginPath();
+            c.moveTo(u(7.05,w),v(1.66,h));
+            c.bezierCurveTo(u(4.6,w),v(1.88,h),u(2.2,w),v(1.08,h),u(-1.6,w),v(.8,h));
+            c.bezierCurveTo(u(2.4,w),v(.94,h),u(4.6,w),v(1.44,h),u(7.05,w),v(1.25,h));
+            c.closePath();c.fill();
+            c.strokeStyle='#d3935e';c.lineWidth=5;
+            c.beginPath();
+            c.moveTo(u(7.05,w),v(1.14,h));
+            c.bezierCurveTo(u(4.6,w),v(1.32,h),u(2.4,w),v(.82,h),u(-2.6,w),v(.64,h));
+            c.stroke();
+            c.fillStyle='#ffb347';
+            for(const x of [-5.9,-2.3,0,2.3,5.9])c.fillRect(u(x,w)-9,v(.47,h),18,8);
+            c.globalCompositeOperation='destination-out';
+            for(const x of wheels){
+                c.beginPath();
+                c.ellipse(u(x,w),v(arch,h),reach/14*w,reach/1.55*h,0,0,Math.PI*2);
+                c.rect(u(x-reach,w),v(arch,h),u(x+reach,w)-u(x-reach,w),h);
+                c.fill();
+            }
+            // The wordmark reads the right way round on both sides.
+            c.setTransform(1,0,0,1,0,0);
+            c.globalCompositeOperation='source-over';
+            c.fillStyle='#ffffff';
+            c.font='italic bold 128px Arial';
+            c.textAlign='center';c.textBaseline='middle';
+            c.fillText('NhaTrip',sign>0?u(-1.3,w):w-u(-1.3,w),v(1.5,h));
+            const map=new T.CanvasTexture(surface);
+            map.colorSpace=T.SRGBColorSpace;
+            map.anisotropy=8;
+            const graphics=new T.MeshStandardMaterial({map,transparent:true,alphaTest:.5,roughness:.3,metalness:.2,polygonOffset:true,polygonOffsetFactor:-2});
+            const panel=new T.Mesh(new T.PlaneGeometry(14,1.55),graphics);
+            panel.position.set(0,1.175,sign*(side+.008));
+            panel.rotation.y=sign>0?0:Math.PI;
+            exterior.add(panel);
+            // Gold beltline under the glass and a gold line under the roof cap.
+            box(exterior,gold,.45,1.925,at,12.2,.022,.008);
+            box(exterior,gold,-.1,3.115,at,13.8,.018,.008);
             for(const [from,to] of [[-6.9,wheels[0]-reach-.02],[wheels[0]+reach+.02,wheels[1]-reach-.02],[wheels[1]+reach+.02,6.95]]){
                 box(exterior,trim,(from+to)/2,.4,at,to-from,.12,.014,.01);
             }
-            for(const x of [-3.4,-1.15,1.15,3.4])box(exterior,ink,x,2.53,at,.02,1.14,.006);
-            if(sign>0)for(const x of [-6.9,-5.58])box(exterior,trim,x,1.85,at,.02,3,.008);
-            for(const x of [-5.9,-2.3,0,2.3,5.9])box(exterior,0xffad3b,x,.6,at,.12,.05,.014,.01);
+            for(const x of [-3.4,-1.15,1.15,3.4])box(exterior,ink,x,2.52,sign*(side+.016),.02,1.12,.004);
+            if(sign>0)for(const x of [-6.9,-5.58])box(exterior,ink,x,1.85,at,.02,3,.008);
             box(exterior,0xe0301e,7.04,1.3,sign*(side-.22),.05,1.1,.2,.03);
+            box(exterior,0xffad3b,-6.5,3.62,sign*(side-.25),.14,.04,.1,.02);
             // Rabbit-ear mirrors reaching forward from the roof corners.
             box(exterior,trim,-7.22,3.15,sign*(side-.02),.55,.05,.05,.02).rotation.z=.55;
             box(exterior,trim,-7.45,2.7,sign*(side+.02),.09,.55,.2,.04);
