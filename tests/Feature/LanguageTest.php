@@ -26,6 +26,8 @@ class LanguageTest extends TestCase
             ->assertOk()
             ->assertSee('<html lang="km">', false)
             ->assertSee('ភ្នំពេញ · ស្ថានីយផ្សារធំថ្មី')
+            ->assertSee('/flags/km.svg', false)
+            ->assertSee('/flags/en.svg', false)
             ->assertSeeText('ជ្រើសរើសកៅអី');
     }
 
@@ -39,7 +41,9 @@ class LanguageTest extends TestCase
             ->assertSee('Phnom Penh · Central Market Terminal')
             ->assertSeeText('15/15 seats left')
             ->assertSeeText('Choose seat')
-            ->assertSee('data-route="Phnom Penh → Siem Reap"', false);
+            ->assertSee('data-route="Phnom Penh → Siem Reap"', false)
+            ->assertSee('Payment partners')
+            ->assertSee('aria-label="Previous vehicle"', false);
 
         $this->get('/?day='.self::TOMORROW)->assertSee('<html lang="en">', false);
         $this->get('/?lang=km')->assertSee('<html lang="km">', false);

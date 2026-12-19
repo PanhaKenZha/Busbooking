@@ -288,17 +288,23 @@ function go(to){
 }
 function setVehicle(type,seats){
     document.body.dataset.vehicle=type;
-    for(const item of document.querySelectorAll('[data-model]')){
-        item.setAttribute('aria-pressed',item.dataset.model===type);
-    }
+    for(const name of document.querySelectorAll('.models [data-model]'))name.hidden=name.dataset.model!==type;
+    for(const dot of document.querySelectorAll('.models [data-dot]'))dot.classList.toggle('on',dot.dataset.dot===type);
     if(!coach)return;
     $('#labels').replaceChildren(...seats.map(place=>place.button),...(type==='sleeper'?[toilet.button]:[]));
     coach.vehicle(type,seats,type==='sleeper'?toilet:null);
 }
-document.querySelectorAll('[data-model]').forEach(item=>item.onclick=()=>{
-    const type=item.dataset.model;
+// The hero's ‹ › arrows step through the fleet, keeping the same view.
+const fleetOrder=[...document.querySelectorAll('.models [data-model]')].map(name=>name.dataset.model);
+document.querySelectorAll('.models [data-turn]').forEach(arrow=>arrow.onclick=()=>{
+    const at=fleetOrder.indexOf(document.body.dataset.vehicle);
+    const type=fleetOrder[(at+Number(arrow.dataset.turn)+fleetOrder.length)%fleetOrder.length];
     setVehicle(type,type==='sleeper'?berths:buildSeatmap(type,new Map()));
 });
+// The top bar turns solid once the page scrolls under it.
+const markScrolled=()=>document.body.classList.toggle('scrolled',scrollY>40);
+addEventListener('scroll',markScrolled,{passive:true});
+markScrolled();
 $('#labels').hidden=true;
 document.querySelectorAll('.trip').forEach(card=>card.onclick=()=>{
     trip=card;

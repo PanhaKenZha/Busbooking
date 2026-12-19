@@ -813,7 +813,8 @@ export function createCoach(canvas, berths) {
             aisle=aisleGoal=along=route=alongGoal=0;
             pendingBed=null;
             progress=goal=0;
-            outsideYaw=outsidePitch=cabinYaw=cabinPitch=0;
+            // The outside view keeps its angle, so switching vehicles compares like with like.
+            cabinYaw=cabinPitch=0;
             focus=null;
             resetPick();
             if(seated)seated.exterior.visible=seated.room.visible=false;

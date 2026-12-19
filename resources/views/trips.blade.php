@@ -50,11 +50,7 @@
         <a href="#fleet">{{ __('ប្រភេទរថយន្ត') }}</a>
         <a href="#help">{{ __('ជំនួយ') }}</a>
     </nav>
-    <nav class="language" aria-label="{{ __('ភាសា') }}">
-        @foreach(config('nhatrip.languages') as $code => $language)
-            <a href="{{ request()->fullUrlWithQuery(['lang' => $code]) }}" hreflang="{{ $code }}" lang="{{ $code }}" @if(app()->getLocale() === $code) aria-current="true" @endif>{{ $code === 'en' ? 'EN' : $language }}</a>
-        @endforeach
-    </nav>
+    <x-language-switch class="top" />
     <ol class="steps" aria-label="{{ __('ដំណាក់កាលកក់') }}">
         <li><i>1</i><span>{{ __('ជើងរថយន្ត') }}</span></li>
         <li><i>2</i><span>{{ __('ជ្រើសកន្លែង') }}</span></li>
@@ -66,11 +62,6 @@
 
 <main>
 <section id="departures">
-    <nav class="models" aria-label="{{ __('មើលរថយន្ត 3D') }}">
-        <button data-model="sleeper" aria-pressed="true">{{ __('គ្រែគេង') }}</button>
-        <button data-model="bus" aria-pressed="false">{{ __('ឡានក្រុង') }}</button>
-        <button data-model="van" aria-pressed="false">{{ __('មីនីវ៉ាន់') }}</button>
-    </nav>
     <div class="hero">
         <small>{{ __('NhaTrip · ធ្វើដំណើរទូទាំងកម្ពុជា ទៅឡាវ និងវៀតណាម') }}</small>
         <h1>{!! __('កក់សំបុត្ររថយន្ត<br>ទៅគ្រប់ទិសទី') !!}</h1>
@@ -80,6 +71,19 @@
             <span>{!! __(':count ជើងរៀងរាល់ថ្ងៃ', ['count' => '<b>'.$network['departures'].'</b>']) !!}</span>
             <span>{{ __('កម្ពុជា · ឡាវ · វៀតណាម') }}</span>
         </p>
+        <nav class="models" aria-label="{{ __('មើលរថយន្ត 3D') }}">
+            <button type="button" data-turn="-1" aria-label="{{ __('រថយន្តមុន') }}">‹</button>
+            <p aria-live="polite">
+                @foreach(\App\VehicleType::cases() as $type)
+                    <span data-model="{{ $type->value }}" @unless($loop->first) hidden @endunless>
+                        <b>{{ $type->label() }}</b>
+                        <small>{!! __(':count :noun', ['count' => $type->capacity(), 'noun' => e($type->seatNoun())]) !!} · {{ __('អូសដើម្បីបង្វិល') }}</small>
+                    </span>
+                @endforeach
+                <i aria-hidden="true">@foreach(\App\VehicleType::cases() as $type)<em data-dot="{{ $type->value }}" @class(['on' => $loop->first])></em>@endforeach</i>
+            </p>
+            <button type="button" data-turn="1" aria-label="{{ __('រថយន្តបន្ទាប់') }}">›</button>
+        </nav>
         <form class="search" action="/#results">
             <label>{{ __('ចេញពី') }}
                 <select name="from">
@@ -271,27 +275,44 @@
         </section>
 
         <footer id="help" class="site">
-            <div>
-                <a href="/" class="brand"><img class="mark" src="/logo-mark.svg" alt="" width="34" height="34"> NhaTrip</a>
-                <p>{{ __('សំបុត្រត្រូវបានបញ្ជាក់ភ្លាមៗ។ បង់ប្រាក់នៅពេលឡើងរថយន្ត។ សូមមកដល់ស្ថានីយមុនម៉ោងចេញ ៣០ នាទី ហើយបង្ហាញលេខកូដកក់។') }}</p>
-                <p>{{ __('ធ្វើដំណើរទៅឡាវ ឬវៀតណាម៖ សូមយកលិខិតឆ្លងដែនដែលនៅសុពលភាពយ៉ាងហោចណាស់ ៦ ខែ។') }}</p>
-                <nav class="language" aria-label="{{ __('ភាសា') }}">
-                    @foreach(config('nhatrip.languages') as $code => $language)
-                        <a href="{{ request()->fullUrlWithQuery(['lang' => $code]) }}" hreflang="{{ $code }}" lang="{{ $code }}" @if(app()->getLocale() === $code) aria-current="true" @endif>{{ $language }}</a>
+            <div class="footer-top">
+                <div class="about">
+                    <a href="/" class="brand"><img class="mark" src="/logo-mark.svg" alt="" width="34" height="34"> NhaTrip</a>
+                    <p>{{ __('សំបុត្រត្រូវបានបញ្ជាក់ភ្លាមៗ។ បង់ប្រាក់នៅពេលឡើងរថយន្ត។ សូមមកដល់ស្ថានីយមុនម៉ោងចេញ ៣០ នាទី ហើយបង្ហាញលេខកូដកក់។') }}</p>
+                    <p class="passport">{{ __('ធ្វើដំណើរទៅឡាវ ឬវៀតណាម៖ សូមយកលិខិតឆ្លងដែនដែលនៅសុពលភាពយ៉ាងហោចណាស់ ៦ ខែ។') }}</p>
+                    <x-language-switch />
+                </div>
+                <nav aria-label="{{ __('ខ្សែផ្លូវពេញនិយម') }}">
+                    <h3>{{ __('ខ្សែផ្លូវពេញនិយម') }}</h3>
+                    @foreach($popular as [$origin, $destination])
+                        <a href="/?{{ Arr::query(['from' => $origin, 'to' => $destination]) }}#results">{{ Place::route($origin, $destination) }}</a>
                     @endforeach
                 </nav>
+                <nav aria-label="{{ __('ទៅប្រទេសជិតខាង') }}">
+                    <h3>{{ __('ទៅប្រទេសជិតខាង') }}</h3>
+                    @foreach(config('nhatrip.abroad') as $city => $country)
+                        <a href="/?{{ Arr::query(['from' => $city === 'ហាទៀង' ? 'កំពត' : 'ភ្នំពេញ', 'to' => $city]) }}#results">{{ Place::name($city) }} · {{ __($country) }}</a>
+                    @endforeach
+                </nav>
+                <nav aria-label="{{ __('ជំនួយ') }}">
+                    <h3>{{ __('ជំនួយ') }}</h3>
+                    <a href="#results">{{ __('របៀបកក់សំបុត្រ') }}</a>
+                    <a href="#live">{{ __('តាមដានរថយន្តលើផែនទី') }}</a>
+                    <a href="#fleet">{{ __('ប្រភេទរថយន្ត និងសេវាកម្ម') }}</a>
+                    <a href="/?cabin=single">{{ __('មើលគ្រែគេងក្នុង 3D') }}</a>
+                </nav>
             </div>
-            <div>
-                <h3>{{ __('ខ្សែផ្លូវពេញនិយម') }}</h3>
-                @foreach($popular as [$origin, $destination])
-                    <a href="/?{{ Arr::query(['from' => $origin, 'to' => $destination]) }}#results">{{ Place::route($origin, $destination) }}</a>
-                @endforeach
-            </div>
-            <div>
-                <h3>{{ __('ទៅប្រទេសជិតខាង') }}</h3>
-                @foreach(config('nhatrip.abroad') as $city => $country)
-                    <a href="/?{{ Arr::query(['from' => $city === 'ហាទៀង' ? 'កំពត' : 'ភ្នំពេញ', 'to' => $city]) }}#results">{{ Place::name($city) }} · {{ __($country) }}</a>
-                @endforeach
+            <section class="partners" aria-labelledby="partnersTitle">
+                <h3 id="partnersTitle">{{ __('ដៃគូទូទាត់') }} <small>{{ __('បង់ពេលឡើងរថយន្តតាមរយៈ') }}</small></h3>
+                <ul>
+                    @foreach(config('nhatrip.payment_partners') as [$name, $kind])
+                        <li><b>{{ __($name) }}</b><small>{{ __($kind) }}</small></li>
+                    @endforeach
+                </ul>
+            </section>
+            <div class="footer-bottom">
+                <span>© {{ now()->year }} NhaTrip · {{ __('ធ្វើដំណើរទូទាំងកម្ពុជា ឡាវ និងវៀតណាម') }}</span>
+                <span>{{ __('តម្លៃគិតជារៀល · ប្រហែលជាដុល្លារ') }}</span>
             </div>
         </footer>
     </div>
