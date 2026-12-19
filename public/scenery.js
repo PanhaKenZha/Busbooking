@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {createRoadside} from './roadside.js';
+import {createRoadside, roadCurve} from './roadside.js';
 
 /**
  * Sunset countryside seen through the berth windows: sky with a temple on the
@@ -219,6 +219,31 @@ export function createScenery() {
         if(rate)layers.push({map,rate});
         return surface;
     }
+    function curvedRibbon(width,centreOffset=0,halfLength=100,segments=320){
+        const shape=new T.BufferGeometry();
+        const positions=[], uvs=[], indices=[];
+        const crossSegments=12;
+        for(let i=0;i<=segments;i++){
+            const u=i/segments, x=-halfLength+(halfLength*2)*u;
+            const centre=roadCurve(x);
+            for(let j=0;j<=crossSegments;j++){
+                const v=j/crossSegments;
+                const cross=-width/2+width*v;
+                positions.push(x,0,centre+centreOffset+cross);
+                uvs.push(u,v);
+                if(i<segments && j<crossSegments){
+                    const a=i*(crossSegments+1)+j;
+                    const b=a+crossSegments+1;
+                    indices.push(a,b,a+1,b,b+1,a+1);
+                }
+            }
+        }
+        shape.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+        shape.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+        shape.setIndex(indices);
+        shape.computeVertexNormals();
+        return shape;
+    }
 
     // The horizon wraps all the way round, far enough away to stay still.
     const radius=95;
@@ -242,7 +267,8 @@ export function createScenery() {
         landscape.position.y-=group.position.y;
     });
     fallback.renderOrder=-1;
-    add(new T.PlaneGeometry(200,12),asphalt,-speed/10,ground+.01,-Math.PI/2);
+    const road=add(curvedRibbon(12),asphalt,-speed/10,ground+.01);
+    road.renderOrder=1;
     // Laterite verges: the red earth that lines most Cambodian highways.
     const laterite=texture(256,64,(c,w,h)=>{
         c.fillStyle='#7a3f28';
@@ -255,9 +281,8 @@ export function createScenery() {
         for(let i=0;i<120;i++)c.fillRect(Math.random()*w,h-Math.random()*h*.45,2,4+Math.random()*8);
     },20,1);
     for(const side of [-1,1]){
-        const verge=add(new T.PlaneGeometry(200,2.4),laterite,-speed/10,ground+.005,-Math.PI/2);
-        verge.position.z=side*7.2;
-        if(side<0)verge.rotation.z=Math.PI;
+        const verge=add(curvedRibbon(3.0,side*7.1),laterite,-speed/10,ground+.005);
+        verge.renderOrder=0;
     }
     const roadside=createRoadside({ground,speed,horizon:44});
     group.add(roadside.group);
@@ -277,7 +302,7 @@ export function createScenery() {
             if(far[2])far[2].position.y=landscapeLift-group.position.y;
         },
         scroll(seconds) {
-            for(const {map,rate} of layers)map.offset.x=(map.offset.x+rate*seconds)%1;
+            for(const {map,rate} of layers)map.offset.x=(map.offset.x-rate*seconds)%1;
             roadside.scroll(seconds);
         },
     };

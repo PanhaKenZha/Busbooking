@@ -10,6 +10,7 @@ import {t} from './i18n.js';
 export function createCoach(canvas, berths) {
     const renderer = new T.WebGLRenderer({canvas, antialias:true, alpha:true});
     const scene = new T.Scene();
+    scene.fog=new T.Fog(0x7b8498,28,112);
     const camera = new T.PerspectiveCamera(36,1,.025,150);
     const drawCabin=cabinLight(renderer,camera);
     const shell = new T.Group();

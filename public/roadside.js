@@ -1,5 +1,9 @@
 import * as T from 'three';
 
+export function roadCurve(x){
+    return 1.25*Math.sin(x*.035)+.42*Math.sin(x*.011+.8);
+}
+
 /**
  * The roadside the coach drives past: sugar palms, coconut palms, leafy
  * broadleaf trees and scrub, grass tufts, white guide posts, power poles with
@@ -103,7 +107,7 @@ export function createRoadside({ground, speed, horizon}){
             c.save();
             c.translate(x,y);
             c.rotate(random()*Math.PI*2);
-            c.fillStyle=['#ffffff','#e6efd8','#d2dfbd','#f1f6e6'][i%4];
+            c.fillStyle=['#ffffff','#e6efd8','#d2dfbd','#f1f6e6','#bfcda7'][i%5];
             c.beginPath();
             c.moveTo(-length/2,0);
             c.quadraticCurveTo(0,-width,length/2,0);
@@ -112,6 +116,14 @@ export function createRoadside({ground, speed, horizon}){
             c.strokeStyle='rgba(120,140,100,.55)';
             c.lineWidth=1.2;
             c.beginPath();c.moveTo(-length/2,0);c.lineTo(length/2,0);c.stroke();
+            c.strokeStyle='rgba(132,155,102,.36)';
+            c.lineWidth=.7;
+            for(let vein=-2;vein<=2;vein++){
+                c.beginPath();
+                c.moveTo(0,0);
+                c.quadraticCurveTo(length*.18,vein*1.5,length*.42,vein*2.4);
+                c.stroke();
+            }
             c.restore();
         }
     });
@@ -128,9 +140,22 @@ export function createRoadside({ground, speed, horizon}){
             c.stroke();
         }
     });
+    const barkTexture=canvasTexture(256,256,(c,w,h)=>{
+        c.fillStyle='#77614e';
+        c.fillRect(0,0,w,h);
+        for(let i=0;i<180;i++){
+            c.strokeStyle=random()<.5?'rgba(56,42,34,.58)':'rgba(145,126,101,.42)';
+            c.lineWidth=1+random()*3;
+            const x=random()*w, y=random()*h;
+            c.beginPath();
+            c.moveTo(x,y);
+            c.bezierCurveTo(x+random()*14-7,y+h*.12,x+random()*18-9,y+h*.28,x+random()*12-6,y+h*.42);
+            c.stroke();
+        }
+    });
     const foliage=map=>new T.MeshBasicMaterial({map,vertexColors:true,alphaTest:.5,side:T.DoubleSide});
-    const bark=new T.MeshBasicMaterial({vertexColors:true});
-    const leafy=new T.MeshBasicMaterial({vertexColors:true});
+    const bark=new T.MeshStandardMaterial({map:barkTexture,roughness:.92,metalness:.02});
+    const leafy=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:.02});
     const leafCards=foliage(leaves), grassCards=foliage(blades);
 
     /**
@@ -155,9 +180,16 @@ export function createRoadside({ground, speed, horizon}){
         const outside=[], inside=[];
         const middle=clumps.reduce((sum,clump)=>sum.add(clump.at),new T.Vector3()).divideScalar(clumps.length);
         clumps.forEach((clump,index)=>{
-            const core=new T.IcosahedronGeometry(clump.radius*.72,1);
+            const core=new T.IcosahedronGeometry(clump.radius*.72,2);
             place(core,{x:clump.at.x,y:clump.at.y,z:clump.at.z,sy:.7});
             inside.push(shade(core,0x24391b,{ambient:.55,height}));
+            for(let i=0;i<8;i++){
+                const direction=new T.Vector3(random()*2-1,random()*1.3-.35,random()*2-1).normalize();
+                const bundle=direction.clone().multiplyScalar(clump.radius*.48).add(clump.at);
+                const ball=new T.IcosahedronGeometry(clump.radius*(.28+random()*.16),2);
+                place(ball,{x:bundle.x,y:bundle.y,z:bundle.z,sx:.9+random()*.28,sy:.65+random()*.18,sz:.9+random()*.28});
+                inside.push(shade(ball,colors[(index+i)%colors.length],{ambient:.48,spread:.08,height}));
+            }
             for(let i=0;i<cards;i++){
                 const direction=new T.Vector3(random()*2-1,random()*1.4-.5,random()*2-1).normalize();
                 const spot=direction.clone().multiplyScalar(clump.radius*(.45+random()*.5)).add(clump.at);
@@ -174,7 +206,7 @@ export function createRoadside({ground, speed, horizon}){
     /** A tall sugar palm (ដើមត្នោត): straight grey trunk and a ball of fans. */
     function sugarPalm(){
         const height=10;
-        const trunk=shade(place(new T.CylinderGeometry(.19,.27,height,9,6),{y:height/2}),0x4a3d35,{height});
+        const trunk=shade(place(new T.CylinderGeometry(.19,.27,height,18,8),{y:height/2}),0x4a3d35,{height});
         const fans=[], stalks=[trunk];
         const count=26;
         for(let i=0;i<count;i++){
@@ -200,7 +232,7 @@ export function createRoadside({ground, speed, horizon}){
     function coconutPalm(){
         const lean=1.6, height=8;
         const curve=new T.QuadraticBezierCurve3(new T.Vector3(0,0,0),new T.Vector3(lean*.15,height*.55,0),new T.Vector3(lean,height,0));
-        const trunk=shade(new T.TubeGeometry(curve,10,.17,7),0x6b5b49,{height});
+        const trunk=shade(new T.TubeGeometry(curve,18,.17,10),0x6b5b49,{height});
         const fronds=[], nuts=[trunk];
         for(let i=0;i<13;i++){
             const shape=new T.PlaneGeometry(3.3,.95,10,2);
@@ -222,16 +254,33 @@ export function createRoadside({ground, speed, horizon}){
     /** A spreading broadleaf tree (rain tree or mango) with a leafy crown. */
     function broadleaf(){
         const trunkHeight=3.2;
-        const wood=[shade(place(new T.CylinderGeometry(.22,.36,trunkHeight,8,3),{y:trunkHeight/2}),0x3e3128,{height:6})];
+        const wood=[shade(place(new T.CylinderGeometry(.22,.36,trunkHeight,18,5),{y:trunkHeight/2}),0x3e3128,{height:6})];
+        for(const angle of [0,Math.PI*.5,Math.PI,Math.PI*1.5]){
+            wood.push(shade(place(new T.CylinderGeometry(.055,.18,.95,7),{
+                x:Math.cos(angle)*.42,
+                y:.33,
+                z:Math.sin(angle)*.42,
+                rx:-Math.cos(angle)*.62,
+                rz:Math.sin(angle)*.62
+            }),0x49372b,{height:2}));
+            const root=new T.TubeGeometry(
+                new T.QuadraticBezierCurve3(
+                    new T.Vector3(Math.cos(angle)*.16,.24,Math.sin(angle)*.16),
+                    new T.Vector3(Math.cos(angle)*.48,.12,Math.sin(angle)*.48),
+                    new T.Vector3(Math.cos(angle)*.86,-.02,Math.sin(angle)*.86)
+                ),8,.06,5,false);
+            place(root,{y:.04});
+            wood.push(shade(root,0x49372b,{height:2}));
+        }
         for(const angle of [0,2.2,4.1]){
             wood.push(shade(place(new T.CylinderGeometry(.09,.16,2.1,6),{x:Math.cos(angle)*.5,y:trunkHeight+.7,z:Math.sin(angle)*.5,rz:Math.cos(angle)*.7,rx:-Math.sin(angle)*.7}),0x3e3128));
         }
         const clumps=[];
-        for(let i=0;i<9;i++){
+        for(let i=0;i<12;i++){
             const angle=i*2.399, distance=i?1.2+random()*1.4:0;
             clumps.push({at:new T.Vector3(Math.cos(angle)*distance,trunkHeight+1.7+random()*1.1-distance*.15,Math.sin(angle)*distance),radius:1.25+random()*.7});
         }
-        const [core,cards]=crown(clumps,{cards:11,size:1.35,colors:[0x46752f,0x55843a,0x3b6528,0x618c3c],height:7});
+        const [core,cards]=crown(clumps,{cards:18,size:1.35,colors:[0x46752f,0x55843a,0x3b6528,0x618c3c],height:7});
         return {parts:[[merge(wood),bark],[core,leafy],[cards,leafCards]],reach:3};
     }
 
@@ -272,6 +321,45 @@ export function createRoadside({ground, speed, horizon}){
         return {parts:[[merge(parts),bark]],reach:.3};
     }
 
+    /** A small roadside metal guardrail with posts and two weathered rails. */
+    function guardrail(){
+        const parts=[];
+        for(let x=-1.15;x<=1.15;x+=.575){
+            parts.push(shade(place(new T.BoxGeometry(.055,.75,.055),{x,y:.375}),0x7d8586,{ambient:.65,height:1}));
+        }
+        for(const y of [.34,.62]){
+            parts.push(shade(place(new T.BoxGeometry(2.5,.09,.06),{y}),0x9ba2a1,{ambient:.75,height:1}));
+        }
+        return {parts:[[merge(parts),bark]],reach:.35};
+    }
+
+    /** A simple Cambodian roadside house/market, used sparsely for scale. */
+    function roadsideHouse(){
+        const wall=new T.MeshStandardMaterial({color:0xb9a27f,roughness:.78});
+        const timber=new T.MeshStandardMaterial({color:0x6d4f39,roughness:.84});
+        const roof=new T.MeshStandardMaterial({color:0x3d4b55,roughness:.58,metalness:.18});
+        const window=new T.MeshStandardMaterial({color:0x26394b,roughness:.24,metalness:.12});
+        const parts=[
+            shade(place(new T.BoxGeometry(4.2,2.1,3.1),{y:1.05}),0xb9a27f,{ambient:.7,height:3}),
+            shade(place(new T.BoxGeometry(.18,2.2,3.25),{x:-2.02,y:1.1}),0x745840),
+            shade(place(new T.BoxGeometry(.18,2.2,3.25),{x:2.02,y:1.1}),0x745840),
+        ];
+        for(const x of [-1.25,0,1.25]){
+            parts.push(shade(place(new T.BoxGeometry(.1,2.2,.1),{x,y:1.1,z:1.58}),0x745840));
+        }
+        parts.push(shade(place(new T.BoxGeometry(1.05,1.15,.08),{x:-1.15,y:1,z:1.63}),0x26394b));
+        parts.push(shade(place(new T.BoxGeometry(.82,1.85,.08),{x:1.05,y:.92,z:1.63}),0x4a3427));
+        const roofShape=new T.BufferGeometry();
+        const roofPos=[
+            -2.5,2.1,-1.7, 0,3.2,0, 2.5,2.1,-1.7,
+            -2.5,2.1,1.7, 0,3.2,0, 2.5,2.1,1.7,
+        ];
+        roofShape.setAttribute('position',new T.Float32BufferAttribute(roofPos,3));
+        roofShape.setIndex([0,1,2,3,4,5]);
+        roofShape.computeVertexNormals();
+        return {parts:[[merge(parts),wall],[roofShape,roof],[shade(place(new T.BoxGeometry(.08,2.9,.08),{y:1.45,z:1.65,rz:-.14}),0x745840),timber],[shade(place(new T.BoxGeometry(.08,2.9,.08),{y:1.45,z:-1.65,rz:.14}),0x745840),timber]],reach:3};
+    }
+
     /** White kilometre stone with a red cap, as on Cambodian national roads. */
     function milestone(){
         return {parts:[[merge([
@@ -293,17 +381,7 @@ export function createRoadside({ground, speed, horizon}){
         kind(name,build).items.push({x,z,scale,turn});
     }
 
-    // Trees stay off the carriageway: none closer than the far edge of the verge.
-    for(let i=0;i<150;i++){
-        const side=i%2?1:-1;
-        const offset=8.6+28*random()**1.7;
-        const z=side*offset, x=(random()*2-1)*limit(offset);
-        const roll=random();
-        if(roll<.38)plant('sugar',sugarPalm,{x,z,scale:.8+random()*.5});
-        else if(roll<.55)plant('coconut',coconutPalm,{x,z,scale:.85+random()*.35});
-        else if(roll<.88)plant('broadleaf',broadleaf,{x,z,scale:.7+random()*.55});
-        else plant('bush',bush,{x,z,scale:.8+random()*.6});
-    }
+    // Keep the near roadside clear of trees for an unobstructed view.
     for(let i=0;i<46;i++){
         const side=i%2?1:-1, offset=7.3+random()*1.4;
         plant('bush',bush,{x:(random()*2-1)*limit(offset),z:side*offset,scale:.6+random()*.6});
@@ -316,9 +394,16 @@ export function createRoadside({ground, speed, horizon}){
     for(const side of [-1,1]){
         const span=limit(6.25)*2;
         for(let i=0;i<14;i++)plant('post',guidePost,{x:-span/2+span*i/14,z:side*6.25,turn:side<0?Math.PI:0});
+        const railSpan=limit(7.1)*2;
+        for(let i=0;i<12;i++)plant('rail',guardrail,{x:-railSpan/2+railSpan*i/12,z:side*7.05,turn:0,scale:.9});
     }
     const poleSpan=limit(8.2)*2;
     for(let i=0;i<3;i++)plant('pole',pole,{x:-poleSpan/2+poleSpan*i/3,z:8.2,turn:0});
+    const houseSpan=limit(18)*2;
+    for(let i=0;i<5;i++){
+        const side=i%2?1:-1;
+        plant('house',roadsideHouse,{x:-houseSpan/2+houseSpan*i/5,z:side*(13+random()*8),turn:side<0?Math.PI:0,scale:.75+random()*(.12)});
+    }
     const stoneSpan=limit(6.5)*2;
     for(let i=0;i<4;i++)plant('stone',milestone,{x:-stoneSpan/2+stoneSpan*i/4,z:-6.5,turn:Math.PI/2});
 
@@ -337,8 +422,9 @@ export function createRoadside({ground, speed, horizon}){
     function update(){
         for(const model of kinds.values()){
             model.items.forEach((item,index)=>{
-                spot.set(item.x,ground,item.z);
-                rotation.setFromAxisAngle(upright,item.turn);
+                spot.set(item.x,ground,roadCurve(item.x)+item.z);
+                const tangent=Math.atan2(.04375*Math.cos(item.x*.035)+.00462*Math.cos(item.x*.011+.8),1);
+                rotation.setFromAxisAngle(upright,item.turn+tangent);
                 size.setScalar(item.scale);
                 matrix.compose(spot,rotation,size);
                 for(const mesh of model.meshes)mesh.setMatrixAt(index,matrix);
@@ -348,12 +434,15 @@ export function createRoadside({ground, speed, horizon}){
     }
     update();
 
-    // Wires run the whole length of the road, so they need no scrolling.
+    // Wires follow the road bend instead of crossing it as a straight line.
     const wire=new T.MeshBasicMaterial({color:0x1a1c22});
     for(const z of [-.9,0,.9]){
-        const line=new T.Mesh(new T.CylinderGeometry(.012,.012,poleSpan,4),wire);
-        line.rotation.z=Math.PI/2;
-        line.position.set(0,ground+8.62,8.2+z);
+        const points=[];
+        for(let i=0;i<=80;i++){
+            const x=-poleSpan/2+poleSpan*i/80;
+            points.push(new T.Vector3(x,ground+8.62,roadCurve(x)+8.2+z));
+        }
+        const line=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),80,.012,4,false),wire);
         group.add(line);
     }
 
@@ -364,8 +453,8 @@ export function createRoadside({ground, speed, horizon}){
             for(const model of kinds.values()){
                 for(const item of model.items){
                     const reach=limit(Math.abs(item.z));
-                    item.x+=speed*seconds;
-                    if(item.x>reach)item.x-=reach*2;
+                    item.x-=speed*seconds;
+                    if(item.x<-reach)item.x+=reach*2;
                 }
             }
             update();
