@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Gender;
 use App\Models\Trip;
+use App\PaymentMethod;
 use App\Place;
 use App\VehicleType;
 use Carbon\CarbonImmutable;
@@ -112,7 +113,9 @@ class BookingController extends Controller
             'gender' => ['required', Rule::enum(Gender::class)],
             'phone' => ['required', 'string', 'regex:/^\+?[0-9 ()-]{8,20}$/'],
             'email' => ['required', 'email', 'max:254'],
+            'payment' => ['required', Rule::enum(PaymentMethod::class)],
         ]);
+        $payment = PaymentMethod::from($data['payment']);
         $seats = $data['seats'] ?? [$data['seat']];
         $rows = [];
         foreach ($seats as $seat) {
@@ -124,6 +127,8 @@ class BookingController extends Controller
                 'gender' => $data['gender'],
                 'phone' => $data['phone'],
                 'email' => $data['email'],
+                'payment' => $payment->value,
+                'paid_at' => $payment->paysNow() ? now() : null,
                 'reference' => (string) Str::uuid(),
             ];
         }
@@ -150,6 +155,8 @@ class BookingController extends Controller
             'passenger' => $data['passenger'],
             'gender' => Gender::from($data['gender'])->label(),
             'phone' => $data['phone'],
+            'payment' => $payment->label(),
+            'paid' => $payment->paysNow(),
             'rows' => array_map(fn (array $row): array => [
                 'label' => $trip->vehicle->seatLabel((int) $row['seat']),
                 'reference' => $row['reference'],

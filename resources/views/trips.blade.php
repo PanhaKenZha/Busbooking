@@ -1,4 +1,5 @@
 @use('App\Place')
+@use('App\PaymentMethod')
 @php($query = array_filter(['from' => $from, 'to' => $to, 'day' => $day, 'vehicle' => $filters['vehicle'] ?? null, 'period' => $filters['period'] ?? null, 'sort' => $filters['sort'] ?? null]))
 @php($countries = collect($cities)->keys()->groupBy(fn (string $city): string => config('nhatrip.abroad')[$city] ?? 'កម្ពុជា'))
 @php($travelDay = \Carbon\CarbonImmutable::parse($day))
@@ -18,7 +19,7 @@
 <link rel="icon" type="image/svg+xml" href="/logo-mark.svg">
 <link rel="stylesheet" href="/leaflet/leaflet.css">
 <script src="/leaflet/leaflet.js" defer></script>
-<script>window.NhaTrip = {phrases: @json((object) app('translator')->getLoader()->load(app()->getLocale(), '*', '*'))};</script>
+<script>window.NhaTrip = {phrases: @json((object) app('translator')->getLoader()->load(app()->getLocale(), '*', '*')), rielPerDollar: {{ config('nhatrip.riel_per_dollar') }}};</script>
 <script type="importmap">{"imports":{"three":"/three/three.module.min.js"}}</script>
 <script type="module" src="/booking.js"></script>
 <script type="module" src="/live-map.js"></script>
@@ -361,27 +362,91 @@
             <h2 id="tripRoute"></h2>
             <p id="tripWhen"></p>
             <div id="tripSeats" class="seat-tags"></div>
-            <div class="sum"><span>{{ __('សរុប · បង់ពេលឡើងរថយន្ត') }}</span><b id="tripTotal"></b></div>
+            <div class="sum"><span>{{ __('សរុប') }}</span><b id="tripTotal"></b></div>
             <code id="tripCode"></code>
         </header>
         <div class="form-body">
-            <h3 id="checkoutTitle">{{ __('ព័ត៌មានអ្នកដំណើរ') }}</h3>
-            <label>{{ __('ឈ្មោះអ្នកដំណើរ') }}<input name="passenger" required maxlength="100" autocomplete="name" placeholder="{{ __('ឈ្មោះពេញ') }}" value="{{ old('passenger') }}"></label>
-            <fieldset class="gender">
-                <legend>{{ __('ភេទ') }} <small>{{ __('ជួយអ្នកដំណើរផ្សេងទៀតជ្រើសកន្លែងក្បែរគ្នា') }}</small></legend>
-                <label><input type="radio" name="gender" value="male" required @checked(old('gender') === 'male')><span><i class="male"></i>{{ __('ប្រុស') }}</span></label>
-                <label><input type="radio" name="gender" value="female" @checked(old('gender') === 'female')><span><i class="female"></i>{{ __('ស្រី') }}</span></label>
-            </fieldset>
-            <p id="neighbourNote" class="warning" role="status" hidden>
-                <span id="neighbourText"></span>
-                <button type="button" id="changeSeats" class="link">{{ __('ប្ដូរកន្លែង') }}</button>
-            </p>
-            <div class="pair">
-                <label>{{ __('លេខទូរស័ព្ទ') }}<input type="tel" name="phone" required pattern="\+?[0-9 ()\-]{8,20}" autocomplete="tel" placeholder="012 345 678" value="{{ old('phone') }}"></label>
-                <label>{{ __('អ៊ីមែល') }}<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" value="{{ old('email') }}"></label>
-            </div>
-            <p class="note">{{ __('បង់ប្រាក់នៅពេលឡើងរថយន្ត · មកដល់មុនម៉ោងចេញ ៣០ នាទី') }}</p>
-            <button class="primary">{{ __('បញ្ជាក់ការកក់') }}</button>
+            <ol class="pay-steps" aria-hidden="true">
+                <li class="on"><i>1</i>{{ __('អ្នកដំណើរ') }}</li>
+                <li><i>2</i>{{ __('ការបង់ប្រាក់') }}</li>
+            </ol>
+            <section data-part="traveller">
+                <h3 id="checkoutTitle">{{ __('ព័ត៌មានអ្នកដំណើរ') }}</h3>
+                <label>{{ __('ឈ្មោះអ្នកដំណើរ') }}<input name="passenger" required maxlength="100" autocomplete="name" placeholder="{{ __('ឈ្មោះពេញ') }}" value="{{ old('passenger') }}"></label>
+                <fieldset class="gender">
+                    <legend>{{ __('ភេទ') }} <small>{{ __('ជួយអ្នកដំណើរផ្សេងទៀតជ្រើសកន្លែងក្បែរគ្នា') }}</small></legend>
+                    <label><input type="radio" name="gender" value="male" required @checked(old('gender') === 'male')><span><i class="male"></i>{{ __('ប្រុស') }}</span></label>
+                    <label><input type="radio" name="gender" value="female" @checked(old('gender') === 'female')><span><i class="female"></i>{{ __('ស្រី') }}</span></label>
+                </fieldset>
+                <p id="neighbourNote" class="warning" role="status" hidden>
+                    <span id="neighbourText"></span>
+                    <button type="button" id="changeSeats" class="link">{{ __('ប្ដូរកន្លែង') }}</button>
+                </p>
+                <div class="pair">
+                    <label>{{ __('លេខទូរស័ព្ទ') }}<input type="tel" name="phone" required pattern="\+?[0-9 ()\-]{8,20}" autocomplete="tel" placeholder="012 345 678" value="{{ old('phone') }}"></label>
+                    <label>{{ __('អ៊ីមែល') }}<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" value="{{ old('email') }}"></label>
+                </div>
+                <button type="button" class="primary" id="toPayment">{{ __('បន្តទៅការបង់ប្រាក់') }} →</button>
+            </section>
+            <section data-part="payment" hidden>
+                <h3>{{ __('ជ្រើសវិធីបង់ប្រាក់') }}</h3>
+                <fieldset class="methods">
+                    <legend class="sr-only">{{ __('វិធីបង់ប្រាក់') }}</legend>
+                    @foreach(PaymentMethod::cases() as $method)
+                        <label class="method">
+                            <input type="radio" name="payment" value="{{ $method->value }}" required @checked(old('payment', 'khqr') === $method->value)>
+                            <span>
+                                <span class="logos">@foreach($method->logos() as $logo)<img src="/partners/{{ $logo }}" alt="" height="24">@endforeach</span>
+                                <b>{{ $method->label() }}</b>
+                                <small>{{ $method->hint() }}</small>
+                            </span>
+                        </label>
+                    @endforeach
+                </fieldset>
+
+                <div class="pay-panel khqr" data-panel="qr">
+                    <div class="khqr-card">
+                        <header><img src="/partners/khqr.svg" alt="KHQR" height="22"></header>
+                        <p class="merchant">NhaTrip</p>
+                        <p class="amount"><b data-amount></b> <small data-dollars></small></p>
+                        <div class="qr" aria-label="{{ __('កូដ QR សម្រាប់បង់ប្រាក់') }}" role="img"></div>
+                        <p class="expires">{{ __('កូដផុតកំណត់ក្នុង') }} <b data-countdown>15:00</b></p>
+                    </div>
+                    <p class="pay-help" data-help="khqr">{{ __('បើកកម្មវិធីធនាគារណាមួយក្នុងកម្ពុជា ចុច «ស្កេន» ហើយស្កេនកូដនេះ។') }}</p>
+                    <p class="pay-help" data-help="bank" hidden></p>
+                </div>
+
+                <div class="pay-panel" data-panel="card" hidden>
+                    <div class="card-art" data-brand="">
+                        <div class="card-face front">
+                            <span class="chip"></span>
+                            <span class="brand-logo"></span>
+                            <b data-card-number>•••• •••• •••• ••••</b>
+                            <span class="card-meta"><small>{{ __('ឈ្មោះលើកាត') }}</small><em data-card-name>{{ __('ឈ្មោះពេញ') }}</em></span>
+                            <span class="card-meta right"><small>{{ __('ផុតកំណត់') }}</small><em data-card-expiry>MM/YY</em></span>
+                        </div>
+                        <div class="card-face back"><span class="strip"></span><span class="cvc"><em data-card-cvc>•••</em></span></div>
+                    </div>
+                    {{-- Card details stay in the browser: these inputs have no name, so they are never posted. --}}
+                    <label>{{ __('លេខកាត') }}<input id="cardNumber" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242" maxlength="23"></label>
+                    <div class="pair">
+                        <label>{{ __('ផុតកំណត់') }}<input id="cardExpiry" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY" maxlength="5"></label>
+                        <label>CVC<input id="cardCvc" inputmode="numeric" autocomplete="cc-csc" placeholder="123" maxlength="4"></label>
+                    </div>
+                    <label>{{ __('ឈ្មោះលើកាត') }}<input id="cardName" autocomplete="cc-name" placeholder="SOK DARA"></label>
+                    <p class="card-error" role="alert" hidden></p>
+                    <p class="secure">🔒 {{ __('ព័ត៌មានកាតមិនត្រូវបានផ្ញើ ឬរក្សាទុកលើ NhaTrip ឡើយ') }}</p>
+                </div>
+
+                <div class="pay-panel" data-panel="cash" hidden>
+                    <p class="note">{{ __('កន្លែងរបស់អ្នកត្រូវបានរក្សាទុក។ សូមបង់ប្រាក់នៅបញ្ជរស្ថានីយ យ៉ាងហោចណាស់ ៣០ នាទីមុនម៉ោងចេញ ពុំនោះទេកន្លែងអាចត្រូវលក់បន្ត។') }}</p>
+                </div>
+
+                <p class="demo">{{ __('កំណែសាកល្បង · មិនមានការកាត់ប្រាក់ពិតទេ') }}</p>
+                <button class="primary pay-button" id="payNow"><span data-pay-label></span></button>
+                <button type="button" class="link back-link" id="backToTraveller">← {{ __('កែព័ត៌មានអ្នកដំណើរ') }}</button>
+            </section>
+            <p class="note">{{ __('មកដល់ស្ថានីយមុនម៉ោងចេញ ៣០ នាទី') }}</p>
         </div>
     </form>
 </dialog>
@@ -412,7 +477,13 @@
             <li>{{ __(':noun :seat បានកក់រួចរាល់', ['noun' => $ticket['seatNoun'], 'seat' => $row['label']]) }}<code>{{ $row['reference'] }}</code></li>
         @endforeach
     </ul>
-    <p class="total">{{ __('សរុប') }} <b>{{ number_format(count($ticket['rows']) * $ticket['fare']) }} ៛</b> · {{ __('បង់ពេលឡើងរថយន្ត') }}</p>
+    <p class="total">{{ __('សរុប') }} <b>{{ number_format(count($ticket['rows']) * $ticket['fare']) }} ៛</b> ·
+        @if($ticket['paid'] ?? false)
+            <span class="paid">{{ __('បានបង់តាម :method', ['method' => $ticket['payment']]) }}</span> <small>({{ __('សាកល្បង') }})</small>
+        @else
+            {{ __('បង់ពេលឡើងរថយន្ត') }}
+        @endif
+    </p>
     <button class="primary" type="button" onclick="print()">{{ __('បោះពុម្ពសំបុត្រ') }}</button>
 </dialog>
 @endif

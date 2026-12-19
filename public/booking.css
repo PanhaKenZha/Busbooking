@@ -634,3 +634,80 @@ html:not([data-theme=dark]) .scrolled[data-step="0"] .topbar .links a:hover{back
 .reveal.shown{animation:card-in .65s cubic-bezier(.2,.8,.2,1) var(--reveal-delay,0s) both}
 @keyframes card-in{from{opacity:0;translate:0 24px}to{opacity:1;translate:0 0}}
 @media(prefers-reduced-motion:reduce){.reveal:not(.shown){opacity:1}.reveal.shown{animation:none}}
+
+/* ---------- Checkout: traveller, then payment ---------- */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#checkout{width:min(94%,520px)}
+.pay-steps{display:flex;align-items:center;gap:10px;list-style:none;margin:0 0 18px;padding:0;font-size:13px;font-weight:600;color:var(--muted)}
+.pay-steps li{display:flex;align-items:center;gap:8px}
+.pay-steps li+li:before{content:"";width:34px;height:2px;border-radius:2px;background:var(--line);margin-right:2px}
+.pay-steps i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;font:700 12px system-ui;font-style:normal;background:var(--surface-2);color:var(--muted);transition:background .3s,color .3s}
+.pay-steps .on{color:var(--ink)}
+.pay-steps .on i{background:var(--grad);color:white;box-shadow:0 6px 14px #3b5bdb44}
+.pay-steps .done i{background:var(--ok);color:white;font-size:0}
+.pay-steps .done i:before{content:"✓";font-size:13px}
+.pay-steps .done+li:before{background:var(--ok)}
+[data-part]{animation:card-in .35s cubic-bezier(.2,.8,.2,1)}
+.methods{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:0;margin:0 0 16px;padding:0}
+.method{position:relative;color:var(--ink)}
+.method input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.method>span{display:grid;gap:2px;height:100%;padding:10px 12px 11px;border:1.5px solid var(--line);border-radius:16px;background:var(--surface);transition:border-color .2s,background .2s,box-shadow .2s,transform .2s}
+.method:hover>span{transform:translateY(-1px);border-color:#b9c6e6}
+.method input:checked+span{border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 4px #3b5bdb1f}
+.method input:checked+span:after{content:"✓";position:absolute;top:9px;right:10px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--brand);color:white;font:700 11px system-ui}
+.method input:focus-visible+span{outline:3px solid #7aa2ff;outline-offset:2px}
+.method .logos{display:flex;gap:4px;align-items:center;height:30px;margin-bottom:4px}
+.method .logos img{height:24px;width:auto;max-width:76px;object-fit:contain;padding:3px 5px;border-radius:7px;background:white;box-shadow:0 0 0 1px #0f1a2e14}
+.method b{font-size:14px}
+.method small{font-size:11.5px;color:var(--muted);line-height:1.35}
+.pay-panel{margin:0 0 14px}
+.khqr-card{width:min(100%,250px);margin:0 auto 12px;border-radius:18px;overflow:hidden;background:white;color:#111;box-shadow:0 14px 34px #0f1a2e2e;animation:card-in .4s cubic-bezier(.2,.8,.2,1)}
+.khqr-card header{display:grid;place-items:center;height:42px;background:#e1232e}
+.khqr-card header img{filter:brightness(0) invert(1)}
+.khqr-card .merchant{margin:12px 18px 0;font-size:13px;font-weight:600;color:#555}
+.khqr-card .amount{margin:0 18px;padding-bottom:12px;border-bottom:1px dashed #d4d4d4;font-size:12px;color:#777}
+.khqr-card .amount b{font:700 22px/1.3 system-ui,sans-serif;color:#111}
+.qr{width:184px;margin:12px auto 4px}
+.qr svg{display:block;width:100%}
+.expires{margin:0 0 14px;text-align:center;font-size:12px;color:#777}
+.expires b{font-variant-numeric:tabular-nums;color:#111}
+.expires b.late{color:#dc2626}
+.pay-help{margin:0;text-align:center;font-size:13px;color:var(--muted)}
+.card-art{position:relative;width:min(100%,330px);aspect-ratio:1.586;margin:0 auto 18px;perspective:1000px}
+.card-face{position:absolute;inset:0;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto;padding:18px 20px;border-radius:18px;color:white;backface-visibility:hidden;transition:transform .6s cubic-bezier(.3,.7,.2,1),background .4s;background:linear-gradient(135deg,#1c2a52,#3b5bdb 60%,#6a4ce0);box-shadow:0 18px 40px #0f1a2e40;overflow:hidden}
+.card-face:after{content:"";position:absolute;inset:-40% -10% auto auto;width:70%;height:120%;border-radius:50%;background:#ffffff12;pointer-events:none}
+.card-art[data-brand=visa] .card-face{background:linear-gradient(135deg,#10185a,#1a1f71 45%,#2f56c9)}
+.card-art[data-brand=mastercard] .card-face{background:linear-gradient(135deg,#141414,#2b2b2b 55%,#4a2a10)}
+.chip{width:42px;height:32px;border-radius:7px;background:linear-gradient(135deg,#f4d58a,#c59a3d);box-shadow:inset 0 0 0 1px #0002}
+.brand-logo{width:64px;height:36px;background:center/contain no-repeat}
+.card-art[data-brand=visa] .brand-logo{background-image:url(/partners/visa.svg);filter:brightness(0) invert(1)}
+.card-art[data-brand=mastercard] .brand-logo{background-image:url(/partners/mastercard.svg)}
+.card-face b{grid-column:1/-1;align-self:center;font:600 clamp(16px,4.6vw,21px)/1 ui-monospace,Consolas,monospace;letter-spacing:1.5px;text-shadow:0 1px 2px #0005}
+.card-meta{display:grid;min-width:0}
+.card-meta.right{text-align:right}
+.card-meta small{font-size:10px;opacity:.7;text-transform:uppercase;letter-spacing:.5px}
+.card-meta em{font-style:normal;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-face.back{transform:rotateY(-180deg);display:block;padding:0}
+.strip{display:block;height:44px;margin-top:22px;background:#111}
+.cvc{display:flex;justify-content:flex-end;align-items:center;height:38px;margin:18px 20px;padding:0 14px;border-radius:6px;background:repeating-linear-gradient(-45deg,#fff,#fff 6px,#eee 6px,#eee 12px)}
+.cvc em{font-style:normal;font-weight:700;color:#111;letter-spacing:2px}
+.flipped .front{transform:rotateY(180deg)}
+.flipped .back{transform:rotateY(0)}
+dialog input[aria-invalid=true]{border-color:#dc2626;box-shadow:0 0 0 4px #dc262622}
+.card-error{margin:-4px 0 12px;font-size:13px;color:#dc2626}
+.secure{margin:0;font-size:12px;color:var(--muted)}
+.demo{width:max-content;max-width:100%;margin:0 auto 12px;padding:4px 12px;border-radius:999px;background:var(--warn-soft);color:var(--warn);font-size:12px;font-weight:600}
+.pay-button{display:flex!important;align-items:center;justify-content:center;gap:10px}
+.pay-button.busy:before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid #ffffff55;border-top-color:white;animation:spin .8s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+.back-link{display:block;margin:10px auto 0}
+.ticket .paid{color:var(--ok);font-weight:700}
+[data-theme=dark] .method:hover>span{border-color:#33416a}
+[data-theme=dark] .method input:checked+span{background:#1d2a55}
+[data-theme=dark] .khqr-card{box-shadow:0 14px 34px #000a}
+@media(max-width:720px){
+.methods{grid-template-columns:1fr 1fr;gap:6px}
+.method>span{padding:9px 10px}
+.method small{display:none}
+}
+@media(prefers-reduced-motion:reduce){.card-face{transition:none}[data-part]{animation:none}}

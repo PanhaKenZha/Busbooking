@@ -2,6 +2,7 @@ import {enableExploration} from './explore.js';
 import {createCoach} from './coach.js';
 import {enableSeatPicking} from './seat-picker.js';
 import {t} from './i18n.js';
+import {openCheckout} from './payment.js';
 
 const $ = selector => document.querySelector(selector);
 const element = (tag, properties = {}) => Object.assign(document.createElement(tag), properties);
@@ -433,6 +434,7 @@ $('#next').onclick=()=>{
     $('#tripTotal').textContent=totalFare();
     $('#tripCode').textContent=trip.dataset.code;
     checkNeighbours();
+    openCheckout({amount:selected.size*Number(trip.dataset.fare),code:trip.dataset.code});
     $('#checkout').showModal();
     document.body.classList.add('paying');
 };

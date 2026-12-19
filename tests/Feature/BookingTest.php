@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Trip;
+use App\PaymentMethod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class BookingTest extends TestCase
@@ -23,7 +25,7 @@ class BookingTest extends TestCase
      */
     private function passenger(): array
     {
-        return ['day' => self::TOMORROW, 'passenger' => 'Guest', 'gender' => 'female', 'phone' => '012 345 678', 'email' => 'guest@example.com'];
+        return ['day' => self::TOMORROW, 'passenger' => 'Guest', 'gender' => 'female', 'phone' => '012 345 678', 'email' => 'guest@example.com', 'payment' => 'cash'];
     }
 
     public function test_a_valid_gender_is_required_to_book(): void
@@ -33,6 +35,46 @@ class BookingTest extends TestCase
         $this->post('/book/PNH-REP-1300V', ['gender' => ''] + $this->passenger() + ['seat' => 2])->assertSessionHasErrors('gender');
         $this->post('/book/PNH-REP-1300V', ['gender' => 'other'] + $this->passenger() + ['seat' => 2])->assertSessionHasErrors('gender');
         $this->assertDatabaseCount('bookings', 0);
+    }
+
+    public function test_paying_by_bank_app_marks_the_booking_paid_on_the_ticket(): void
+    {
+        Trip::factory()->van()->create(['code' => 'PNH-REP-1300V', 'departs_at' => '13:00']);
+
+        $this->post('/book/PNH-REP-1300V', ['payment' => 'aba'] + $this->passenger() + ['seats' => [3, 4]])->assertSessionHas('ticket');
+
+        $this->assertDatabaseHas('bookings', ['seat' => 3, 'payment' => 'aba']);
+        $this->assertNotNull(DB::table('bookings')->where('seat', 4)->value('paid_at'));
+        $this->get('/?day='.self::TOMORROW)->assertSee('បានបង់តាម ABA Pay');
+    }
+
+    public function test_cash_bookings_are_paid_when_boarding(): void
+    {
+        Trip::factory()->van()->create(['code' => 'PNH-REP-1300V', 'departs_at' => '13:00']);
+
+        $this->post('/book/PNH-REP-1300V', $this->passenger() + ['seat' => 2])->assertSessionHas('ticket');
+
+        $this->assertDatabaseHas('bookings', ['seat' => 2, 'payment' => 'cash', 'paid_at' => null]);
+        $this->get('/?day='.self::TOMORROW)->assertSee('បង់ពេលឡើងរថយន្ត')->assertDontSee('បានបង់តាម');
+    }
+
+    public function test_a_known_payment_method_is_required_to_book(): void
+    {
+        Trip::factory()->van()->create(['code' => 'PNH-REP-1300V', 'departs_at' => '13:00']);
+
+        $this->post('/book/PNH-REP-1300V', ['payment' => ''] + $this->passenger() + ['seat' => 2])->assertSessionHasErrors('payment');
+        $this->post('/book/PNH-REP-1300V', ['payment' => 'paypal'] + $this->passenger() + ['seat' => 2])->assertSessionHasErrors('payment');
+        $this->assertDatabaseCount('bookings', 0);
+    }
+
+    public function test_the_checkout_offers_every_payment_method_without_posting_card_details(): void
+    {
+        $response = $this->get('/')->assertOk();
+
+        foreach (PaymentMethod::cases() as $method) {
+            $response->assertSee('name="payment" value="'.$method->value.'"', false);
+        }
+        $response->assertSee('id="cardNumber"', false)->assertDontSee('name="card', false);
     }
 
     public function test_sold_seats_carry_the_travellers_gender_to_the_seat_picker(): void

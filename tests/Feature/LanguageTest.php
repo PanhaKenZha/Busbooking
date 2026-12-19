@@ -70,12 +70,13 @@ class LanguageTest extends TestCase
         Trip::factory()->create(['code' => 'PNH-REP-2030S', 'departs_at' => '20:30']);
 
         $this->get('/?lang=en');
-        $this->post('/book/PNH-REP-2030S', ['day' => self::TOMORROW, 'passenger' => 'Guest', 'gender' => 'male', 'phone' => '012 345 678', 'email' => 'guest@example.com', 'seats' => [17]])
+        $this->post('/book/PNH-REP-2030S', ['day' => self::TOMORROW, 'passenger' => 'Guest', 'gender' => 'male', 'phone' => '012 345 678', 'email' => 'guest@example.com', 'payment' => 'card', 'seats' => [17]])
             ->assertSessionHas('ticket');
 
         $this->get('/')
             ->assertSee('Berth 1U confirmed')
             ->assertSee('Guest · Male · 012 345 678')
+            ->assertSee('Paid with Visa / Mastercard card')
             ->assertSee('Old Market Terminal');
     }
 
