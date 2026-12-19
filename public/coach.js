@@ -453,14 +453,11 @@ export function createCoach(canvas, berths) {
         box(g,chrome,7.2,1.22,-.04,.03,.022,.1);
     }
     function cockpit(g){
-        // The front canopy closes the gap between the windshield and first bunk.
-        overhead(g,new T.PlaneGeometry(1.72,2.91),timber,-6.01,0,1.32);
-        box(g,ink,-6.78,1.318,0,.13,.161,2.94);
-        for(const side of [-1,1]){
-            box(g,ink,-6.04,1.313,side*1.44,1.65,.147,.09);
-            box(g,glow,-5.99,1.292,side*.92,1.54,.015,.018);
-        }
+        // The driver's cab is open to the roof: one tall space behind a
+        // windscreen spanning both tiers, edged by the upper floor's beam.
+        for(const side of [-1,1])box(g,ink,-6.04,1.313,side*1.44,1.65,.147,.09);
         box(g,ink,-5.23,1.31,0,.14,.15,2.91,.029);
+        box(g,gold,-5.23,1.39,0,.02,.02,2.9);
         box(g,0x262936,-5.94,.127,-.74,1.23,.008,1.15);
         box(g,ink,-5.8,.29,-.74,.42,.32,.42,.045);
         box(g,tufted,-5.82,.48,-.74,.58,.16,.53,.065);
@@ -493,6 +490,37 @@ export function createCoach(canvas, berths) {
         box(g,chrome,-6.42,1.15,0,.047,.11,.35,.018);
         for(let j=0;j<3;j++)box(g,0xbcc6cc,-5.8,.19+j*.1,1.26-j*.25,1.12,.12,.24);
     }
+    /**
+     * The upper half of the driver's cab, shown above the cockpit while the
+     * decks are laid side by side. Once they stack, the upper deck's own
+     * front takes its place.
+     */
+    const cabWell=[];
+    const cabTops=[];
+    function cabTop(g){
+        const top=new T.Group();
+        g.add(top);
+        cabTops.push(top);
+        const tall=1.3, middle=1.33+tall/2;
+        box(top,pane,-6.8,middle,0,.012,tall,2.84);
+        box(top,ink,-6.8,2.62,0,.14,.14,2.94);
+        for(const side of [-1,1]){
+            box(top,ink,-6.8,middle,side*1.42,.13,tall,.13);
+            box(top,wallCream,-6.02,1.55,side*1.46,1.6,.42,.08);
+            box(top,pane,-6.02,2.12,side*1.45,1.5,.72,.008);
+            box(top,ink,-6.02,2.55,side*1.45,1.6,.14,.09);
+            box(top,ink,-5.24,middle,side*1.42,.1,tall,.1);
+        }
+        // Destination sign, overhead screen, sun visor and mirror.
+        box(top,ink,-6.7,2.43,0,.14,.2,1.5,.03);
+        text(top,'NhaTrip · ភ្នំពេញ',-6.62,2.43,0,1.4,.15,Math.PI/2,0,'bold 100px Arial');
+        box(top,ink,-6.45,2.2,.4,.3,.3,.62,.03);
+        box(top,glass,-6.3,2.2,.4,.012,.24,.54);
+        box(top,0x2b3048,-6.6,2.05,-.74,.34,.03,.62,.012);
+        box(top,ink,-6.66,2.1,0,.05,.09,.36,.02);
+        box(top,chrome,-6.63,2.1,0,.01,.07,.32);
+    }
+    const wallCream=new T.MeshStandardMaterial({color:0xeee5d9,roughness:.79});
     const decks = [0,1].map(level=>{
         const g=new T.Group();scene.add(g);
         const panel=new T.MeshStandardMaterial({color:0xe8dbc1,normalMap:grain,roughness:.61});
@@ -552,7 +580,24 @@ export function createCoach(canvas, berths) {
         box(g,ink,-6.8,1.25,0,.12,.13,2.88);
         for(const z of [-1.37,1.37])box(g,ink,-6.8,.72,z,.12,1.2,.12);
         if(!level)box(g,ink,-6.56,.39,0,.44,.59,2.8,.06);
-        if(!level)cockpit(g);
+        if(!level){
+            cockpit(g);
+            cabTop(g);
+        }else{
+            // A glass balustrade at the front edge of the upper floor looks
+            // down into the driver's cab.
+            box(g,pane,-5.2,.62,.37,.02,.9,.56);
+            box(g,chrome,-5.2,1.08,.37,.05,.04,.6,.02);
+            for(const z of [.1,.64])box(g,chrome,-5.2,.62,z,.04,.94,.04);
+            const well=mesh(g,new T.PlaneGeometry(1.55,2.84),new T.MeshBasicMaterial({map:pattern(64,256,(c,w,h)=>{
+                const depth=c.createLinearGradient(0,0,w,0);
+                depth.addColorStop(0,'#0b1022');depth.addColorStop(1,'#2a3352');
+                c.fillStyle=depth;c.fillRect(0,0,w,h);
+            })}),-6.02,.03,0);
+            well.rotation.x=-Math.PI/2;
+            const below=text(g,'↓ កន្លែងអ្នកបើកបរ',-6.02,.05,.36,1.45,.24,0,-Math.PI/2);
+            cabWell.push(well,below);
+        }
         floorLabels.push(text(g,level?'ជាន់លើ':'ជាន់ក្រោម',.7,.14,.36,3.9,.49,0,-Math.PI/2));
         return g;
     });
@@ -652,15 +697,31 @@ export function createCoach(canvas, berths) {
     let aimYaw=0,aimPitch=0,zoom=1,aimZoom=1;
     // Seat picking looks down into a cutaway cabin the traveller can orbit.
     let pickYaw=0,pickPitch=0,pickZoom=1,hovered=null;
-    const cut=new T.Plane(new T.Vector3(0,-1,0),0), cutaway=[cut], whole=[];
+    // The cut removes everything above a height, except (on the sleeper)
+    // the driver's cab in front of a vertical plane, which stays full height.
+    const cut=new T.Plane(new T.Vector3(0,-1,0),1e5), cabEdge=new T.Plane(new T.Vector3(-1,0,0),-1e5);
+    const cutPlanes=[cut,cabEdge];
+    renderer.localClippingEnabled=true;
+    function clipAll(){
+        scene.traverse(part=>{
+            for(const material of [].concat(part.material ?? [])){
+                if(material.clippingPlanes===cutPlanes)continue;
+                material.clippingPlanes=cutPlanes;
+                material.clipIntersection=true;
+                material.needsUpdate=true;
+            }
+        });
+    }
     const raycaster=new T.Raycaster();
     const resetPick=()=>{pickYaw=pickPitch=0;pickZoom=1;hovered=null};
-    const anchorOf=place=>seated?seated.room:decks[place.level];
+    // The restroom can be opened from the seat picker: peek eases 0 to 1.
+    let restroom=null, peek=0, peekGoal=0;
+    const anchorOf=place=>seated?seated.room:decks[place.level ?? 0];
     /**
      * Where a place's number chip and details card sit on screen.
      */
     function screenOf(place){
-        const point=seated?v(place.x+.2,1.74,place.z):v(place.x+.1,.98,place.z);
+        const point=place.toilet?v(7.17,1.5,.36):seated?v(place.x+.2,1.74,place.z):v(place.x+.1,.98,place.z);
         anchorOf(place).localToWorld(point).project(camera);
         return {x:(point.x+1)/2*width,y:(1-point.y)/2*height,visible:point.z<1};
     }
@@ -753,7 +814,7 @@ export function createCoach(canvas, berths) {
     const smooth=(t)=>T.MathUtils.smoothstep(t,0,1);
     const fleet=new Map();
     let seated=null, places=berths;
-    function vehicle(type,seats){
+    function vehicle(type,seats,toilet=null){
         const change=type==='sleeper' ? !!seated : seated!==fleet.get(type);
         if(change){
             aisle=aisleGoal=along=route=alongGoal=0;
@@ -775,7 +836,12 @@ export function createCoach(canvas, berths) {
         places=seated?seats:berths;
         seated?.bind(places);
         hovered=null;
-        dressing.dress(places,anchorOf);
+        restroom=seated?null:toilet;
+        peek=peekGoal=0;
+        // Every vehicle has its driver at the wheel.
+        const driver=seated?{group:seated.room,...seated.driverSeat}:{group:decks[0],x:-5.82,z:-.74,drop:-.1};
+        dressing.dress(places,anchorOf,{driver,restroom:restroom && {place:restroom,group:decks[0]}});
+        clipAll();
         shadow.scale.set(seated?seated.length/14:1,1,seated?seated.side/1.5:1);
         render();
     }
@@ -792,7 +858,7 @@ export function createCoach(canvas, berths) {
         for(const b of places){
             const sold=b.button.disabled, chosen=b.button.getAttribute('aria-pressed')==='true';
             const hot=b===hovered && !sold;
-            b.material.color.setHex(sold?0x8d90a8:chosen?0xf4aa69:hot?0xd8e5ff:0xaec8ff);
+            b.material.color.setHex(sold?{male:0x8193bd,female:0xc596ad}[b.gender] ?? 0x8d90a8:chosen?0xf4aa69:hot?0xd8e5ff:0xaec8ff);
             b.material.color.lerp(fabric,inside);
             b.material.emissive.setHex(chosen?0x7a3300:hot?0x1c3270:0).multiplyScalar(picking);
         }
@@ -826,6 +892,7 @@ export function createCoach(canvas, berths) {
         reading.intensity=.36*warmth*(1-aisle);
         downwash.intensity=(.68-.35*aisle)*warmth;
         const stack=smooth((progress-1.46)/.54);
+        for(const part of [...cabTops,...cabWell])part.visible=stack<.5;
         const verticalScale=blend(1,.82,stack);
         decks.forEach((g,i)=>{
             g.visible=!seated && progress>.14 && (!cabin || i===focus.level || stack>.99);
@@ -844,7 +911,8 @@ export function createCoach(canvas, berths) {
             downwash.position.set(lightX(blend(focus.x+.05,along+direction*.65,aisle)),seated?1.88:blend(deckY(1.19,focus.level),aisleHeight+.23,aisle),blend(z,aisleCenter(),aisle));
         }
         outdoors.group.visible=!!cabin;
-        restroomDoor.position.z=cabin && !seated && route>0 ? -.57*byRestroom*aisle : 0;
+        const opening=smooth(Math.min(1,peek*1.7));
+        restroomDoor.position.z=-.57*Math.max(cabin && !seated && route>0 ? byRestroom*aisle : 0,opening);
         if(cabin)outdoors.place(seated?0:decks[focus.level].position.z,false);
         const van=seated && seated.length<10;
         const radius=Math.max(26,28/aspect)*(van?.65:1);
@@ -898,10 +966,17 @@ export function createCoach(canvas, berths) {
             target.lerp(v(deckX(x,level),.36,center),approach);
             target.lerp(v(px-Math.cos(sideAngle)*1.5,py+1.5*Math.tan(T.MathUtils.clamp(cabinPitch-.172+.026*travel-tilt,-1.48,1.48)),pz+Math.sin(sideAngle)*1.5),dive);
         }
+        const peering=smooth(peek);
+        if(peering && restroom){
+            // Stand in the aisle by the open door and look into the cubicle.
+            decks[0].updateMatrixWorld();
+            eye.lerp(decks[0].localToWorld(v(6.4,1.42,.36)),peering);
+            target.lerp(decks[0].localToWorld(v(7.45,.6,.38)),peering);
+        }
         camera.position.copy(eye);
         camera.up.copy(up);
         camera.lookAt(target);
-        camera.fov=36+inside*((78+aisle*(seated?14:5))/zoom-36);
+        camera.fov=36+inside*((78+aisle*(seated?14:5))/zoom-36)+peering*30;
         camera.aspect=aspect;
         camera.setViewOffset(width,height,mobile?0:-width*.087*(1-open),height*((mobile?.09:.115)*(1-open)+(mobile?.085:.037)*open*(1-inside)),width,height);
         camera.updateProjectionMatrix();
@@ -909,19 +984,20 @@ export function createCoach(canvas, berths) {
         scene.environmentIntensity=blend(1.05,.32,warmth);
         // Slice the roof, racks and upper walls off while picking, lifting
         // the cut away as the camera moves in or out.
-        cut.constant=(seated?1.68:1.06)+(1-picking)*3.5;
-        renderer.clippingPlanes=picking>0?cutaway:whole;
+        const slicing=picking*(1-peering);
+        cut.constant=slicing>0?(seated?1.68:1.06)+(1-slicing)*3.5:1e5;
+        cabEdge.constant=seated?-1e5:-4.92;
         if(progress===2)drawCabin(scene);
         else renderer.render(scene,camera);
         markBeds();
         if(progress===1){
-            for(const b of places){
+            for(const b of restroom?[...places,restroom]:places){
                 const {x,y}=screenOf(b);
                 b.button.style.left=x+'px';
                 b.button.style.top=y+'px';
             }
         }
-        document.body.classList.toggle('mapped',progress===1 && goal===1);
+        document.body.classList.toggle('mapped',progress===1 && goal===1 && !peekGoal);
         document.body.classList.toggle('inside',progress===2 && goal===2);
     }
     let last;
@@ -952,7 +1028,8 @@ export function createCoach(canvas, berths) {
         const driving=goal===2 && progress>1.3 && !reduced;
         if(driving) outdoors.scroll(dt);
         render();
-        if(progress!==goal || turn!==looking || driving || settling || aisle!==aisleGoal || route!==alongGoal || pendingBed) frame=requestAnimationFrame(animate);
+        peek=move(peek,peekGoal,.8);
+        if(peek!==peekGoal || progress!==goal || turn!==looking || driving || settling || aisle!==aisleGoal || route!==alongGoal || pendingBed) frame=requestAnimationFrame(animate);
     }
     function start(){
         if(!frame){last=performance.now();frame=requestAnimationFrame(animate)}
@@ -1029,9 +1106,18 @@ export function createCoach(canvas, berths) {
          * The seat or berth under a point on screen while picking, or null.
          */
         pick(x,y){
-            if(goal!==1 || progress!==1)return null;
+            if(goal!==1 || progress!==1 || peekGoal)return null;
             raycaster.setFromCamera(new T.Vector2(x/width*2-1,1-y/height*2),camera);
             return dressing.hit(raycaster);
+        },
+        /**
+         * Opens the restroom door and looks in, or steps back out.
+         */
+        peek(open){
+            if(!restroom)return;
+            peekGoal=open?1:0;
+            if(open)hovered=null;
+            start();
         },
         hover(place){
             if(hovered===place)return;

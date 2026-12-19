@@ -162,8 +162,10 @@ export function seatedVehicle(type, tools){
         return pad.material;
     }
     const driver=van?-.81:-1.1;
-    chair(van?start:start-pitch,driver);
-    const wheel=mesh(room,new T.TorusGeometry(.195,.026,8,30),ink,frontWall+.52,.97,driver);
+    const driverX=van?start:start-pitch;
+    chair(driverX,driver);
+    // The wheel sits just ahead of the driver's seat, where their hands reach it.
+    const wheel=mesh(room,new T.TorusGeometry(.195,.026,8,30),ink,driverX-.32,.98,driver);
     wheel.rotation.y=1.17;
     function bind(places){
         for(const seat of places){
@@ -189,7 +191,7 @@ export function seatedVehicle(type, tools){
     }
     batch(exterior);
     let built=false;
-    return {exterior,room,base,length,side,paint,bind(places){
+    return {exterior,room,base,length,side,paint,driverSeat:{x:driverX,z:driver,drop:0},bind(places){
         bind(places);
         if(!built){batch(room,seats);built=true}
     }};

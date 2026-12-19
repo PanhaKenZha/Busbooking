@@ -1,8 +1,10 @@
 import * as T from 'three';
+import {createRoadside} from './roadside.js';
 
 /**
  * Sunset countryside seen through the berth windows: sky with a temple on the
- * horizon, sugar palms, rice paddies and the road. Every layer scrolls past at
+ * horizon, rice paddies, the road with its red-earth verges and 3D trees,
+ * poles and kilometre stones along both sides. Every layer scrolls past at
  * the coach's speed, so perspective alone gives the parallax of a moving bus.
  */
 export function createScenery() {
@@ -116,20 +118,6 @@ export function createScenery() {
         }
     });
 
-    // Sugar palms and scrub around 30 m out.
-    const palms=texture(2048,320,(c,w,h)=>{
-        const phases=[0,1,2,3].map(()=>Math.random()*Math.PI*2);
-        const scrub=x=>[[7,9],[19,5],[43,3],[97,2]].reduce((sum,[f,a],i)=>sum+Math.abs(Math.sin(x/w*Math.PI*2*f+phases[i]))*a,0);
-        for(let i=0;i<18;i++){
-            const x=Math.random()*w, height=100+Math.random()*90;
-            wrapped(w,x,40,at=>palm(c,at,h-8,height,24+Math.random()*8,'#08100c'));
-        }
-        c.fillStyle='#0b150f';
-        c.beginPath(); c.moveTo(0,h);
-        for(let x=0;x<=w;x+=4)c.lineTo(x,h-6-scrub(x));
-        c.lineTo(w,h); c.fill();
-    });
-
     // Rice paddies: planted rows in varied greens, a few flooded plots
     // catching the dusk sky, separated by raised earth bunds.
     const paddies=texture(512,512,(c,w,h)=>{
@@ -163,17 +151,63 @@ export function createScenery() {
         }
     },20,20);
 
-    const asphalt=texture(256,308,(c,w,h)=>{
-        c.fillStyle='#2c2d31';
+    // Weathered two-lane highway: aggregate grain, polished wheel paths,
+    // patch repairs and cracks, worn paint and gravel shoulders. One tile is
+    // 10 m of road; across it (canvas y) runs the full 12 m width.
+    const asphalt=texture(512,616,(c,w,h)=>{
+        const across=metres=>h*(.5+metres/12);
+        c.fillStyle='#38393e';
         c.fillRect(0,0,w,h);
-        for(let i=0;i<2500;i++){
-            c.fillStyle=Math.random()<.5?'#3a3b40':'#232428';
-            c.fillRect(Math.random()*w,Math.random()*h,2,2);
+        for(const [from,to] of [[-6,-4.9],[4.9,6]]){
+            c.fillStyle='#6d665c';
+            c.fillRect(0,across(from),w,across(to)-across(from));
         }
-        c.fillStyle='#e9e6dc';
-        c.fillRect(0,h*.1,w,6);
-        c.fillRect(0,h*.9-6,w,6);
-        c.fillRect(0,h*.5-3,w*.3,6);
+        for(let i=0;i<14000;i++){
+            const tone=40+Math.random()*40|0;
+            c.fillStyle=`rgba(${tone},${tone},${tone+4},${.35+Math.random()*.4})`;
+            c.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*2);
+        }
+        // Tyres polish two paths in each lane; oil darkens the strip between.
+        for(const lane of [-2.4,2.4]){
+            for(const wheel of [-.85,.85]){
+                const y=across(lane+wheel), band=c.createLinearGradient(0,y-18,0,y+18);
+                band.addColorStop(0,'rgba(150,150,155,0)');
+                band.addColorStop(.5,'rgba(150,150,155,.13)');
+                band.addColorStop(1,'rgba(150,150,155,0)');
+                c.fillStyle=band;
+                c.fillRect(0,y-18,w,36);
+            }
+            const y=across(lane), oil=c.createLinearGradient(0,y-16,0,y+16);
+            oil.addColorStop(0,'rgba(10,10,14,0)');
+            oil.addColorStop(.5,'rgba(10,10,14,.22)');
+            oil.addColorStop(1,'rgba(10,10,14,0)');
+            c.fillStyle=oil;
+            c.fillRect(0,y-16,w,32);
+        }
+        for(let i=0;i<5;i++){
+            c.fillStyle=`rgba(${Math.random()<.5?'25,25,28':'70,70,74'},.35)`;
+            c.fillRect(Math.random()*w,across(-4.6+Math.random()*8),40+Math.random()*90,24+Math.random()*50);
+        }
+        c.strokeStyle='rgba(18,18,20,.7)';
+        c.lineWidth=1.2;
+        for(let i=0;i<9;i++){
+            let x=Math.random()*w, y=across(-4.8+Math.random()*9.6);
+            c.beginPath();c.moveTo(x,y);
+            for(let j=0;j<6;j++){x+=(Math.random()-.5)*40;y+=(Math.random()-.5)*26;c.lineTo(x,y)}
+            c.stroke();
+        }
+        // Paint: solid edge lines and a dashed centre line, worn by traffic.
+        const paint=(x,y,width,height)=>{
+            c.fillStyle='#eeebe2';
+            c.fillRect(x,y,width,height);
+            for(let i=0;i<width*height/14;i++){
+                c.fillStyle=`rgba(56,57,62,${Math.random()*.8})`;
+                c.fillRect(x+Math.random()*width,y+Math.random()*height,2,2);
+            }
+        };
+        paint(0,across(-4.85),w,7);
+        paint(0,across(4.85)-7,w,7);
+        paint(0,across(0)-4,w*.32,8);
     },20,1);
 
     function add(shape,map,rate,y,rx=0,transparent=false) {
@@ -194,24 +228,39 @@ export function createScenery() {
     zenith.material.color.set(0x22336a);
     far.push(zenith);
 
-    // Palms on two half rings: on both sides they flow from the front of the
-    // coach towards the back, just as they would from a moving bus.
-    for(const [start,flow] of [[-Math.PI/2,-1],[Math.PI/2,1]]){
-        const map=palms.clone();
-        map.needsUpdate=true;
-        add(new T.CylinderGeometry(30,30,25,64,1,true,start,Math.PI),map,flow*speed/(Math.PI*30),ground+12.5,0,true);
-    }
     const fallback=add(new T.PlaneGeometry(200,200),paddies,-speed/10,ground,-Math.PI/2);
+    // The panorama's horizon sits on the paddies, and its open stretches of
+    // sky line up with the road ahead and behind, so no tree stands on it.
+    const landscapeHeight=62, landscapeLift=ground+landscapeHeight*(.605-.5);
     new T.TextureLoader().load('/assets/nhatrip/countryside.png',map=>{
         map.colorSpace=T.SRGBColorSpace;
         map.wrapS=T.RepeatWrapping;
         map.repeat.x=2;
-        const landscape=add(new T.CylinderGeometry(46,46,62,128,1,true),map,0,eye+3.5);
-        fallback.visible=false;
+        map.offset.x=.14;
+        const landscape=add(new T.CylinderGeometry(46,46,landscapeHeight,128,1,true),map,0,landscapeLift);
         far.push(landscape);
         landscape.position.y-=group.position.y;
     });
+    fallback.renderOrder=-1;
     add(new T.PlaneGeometry(200,12),asphalt,-speed/10,ground+.01,-Math.PI/2);
+    // Laterite verges: the red earth that lines most Cambodian highways.
+    const laterite=texture(256,64,(c,w,h)=>{
+        c.fillStyle='#7a3f28';
+        c.fillRect(0,0,w,h);
+        for(let i=0;i<900;i++){
+            c.fillStyle=Math.random()<.5?'#8f4c30':'#5f3121';
+            c.fillRect(Math.random()*w,Math.random()*h,2+Math.random()*3,2);
+        }
+        c.fillStyle='rgba(70,100,40,.55)';
+        for(let i=0;i<120;i++)c.fillRect(Math.random()*w,h-Math.random()*h*.45,2,4+Math.random()*8);
+    },20,1);
+    for(const side of [-1,1]){
+        const verge=add(new T.PlaneGeometry(200,2.4),laterite,-speed/10,ground+.005,-Math.PI/2);
+        verge.position.z=side*7.2;
+        if(side<0)verge.rotation.z=Math.PI;
+    }
+    const roadside=createRoadside({ground,speed,horizon:44});
+    group.add(roadside.group);
     const farCenter=eye+farHeight*(horizon-.5);
     const farTop=farCenter+farHeight/2;
 
@@ -225,10 +274,11 @@ export function createScenery() {
             group.position.set(0,upper?-1.36:0,z);
             far[0].position.y=farCenter-group.position.y;
             far[1].position.y=farTop-group.position.y;
-            if(far[2])far[2].position.y=eye+3.5-group.position.y;
+            if(far[2])far[2].position.y=landscapeLift-group.position.y;
         },
         scroll(seconds) {
             for(const {map,rate} of layers)map.offset.x=(map.offset.x+rate*seconds)%1;
+            roadside.scroll(seconds);
         },
     };
 }
