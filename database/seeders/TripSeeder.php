@@ -10,7 +10,8 @@ use Illuminate\Database\Seeder;
 /**
  * Builds the daily timetable for every route in config/nhatrip.php:
  * frequent minivans on short hops, day buses on most routes and night
- * sleepers on the long ones.
+ * sleepers on the long ones. Departures on routes no longer in the
+ * network are removed.
  */
 class TripSeeder extends Seeder
 {
@@ -31,14 +32,16 @@ class TripSeeder extends Seeder
     {
         $cities = config('nhatrip.cities');
         $abroad = config('nhatrip.abroad');
+        $codes = [];
 
         foreach (config('nhatrip.routes') as [$from, $to, $minutes]) {
             foreach ([[$from, $to], [$to, $from]] as [$origin, $destination]) {
-                $crossesBorder = in_array($origin, $abroad, true) || in_array($destination, $abroad, true);
+                $crossesBorder = isset($abroad[$origin]) || isset($abroad[$destination]);
 
                 foreach ($this->timetable($minutes) as $vehicle => $times) {
                     foreach ($times as $time) {
                         $code = $cities[$origin][1].'-'.$cities[$destination][1].'-'.str_replace(':', '', $time).strtoupper($vehicle->value[0]);
+                        $codes[] = $code;
                         Trip::updateOrCreate(['code' => $code], [
                             'origin' => $origin,
                             'destination' => $destination,
@@ -53,6 +56,8 @@ class TripSeeder extends Seeder
                 }
             }
         }
+
+        Trip::query()->whereNotIn('code', $codes)->delete();
     }
 
     /**
