@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Gender;
 use App\Models\Trip;
 use App\VehicleType;
 use Carbon\CarbonImmutable;
@@ -47,12 +48,14 @@ class BookingController extends Controller
             ->orderBy('departs_at')
             ->get();
         $available = $routeTrips->reject(fn (Trip $trip) => $trip->hasDepartedOn($day))->values();
+        // Sold seats per departure, keyed by seat number with the traveller's
+        // gender (null for bookings made before gender was asked).
         $reserved = DB::table('bookings')
             ->where('day', $day)
             ->whereIn('service', $available->pluck('code'))
-            ->get(['service', 'seat'])
+            ->get(['service', 'seat', 'gender'])
             ->groupBy('service')
-            ->map(fn (Collection $seats) => $seats->pluck('seat')->map(fn ($seat) => (int) $seat)->values());
+            ->map(fn (Collection $seats) => $seats->mapWithKeys(fn (object $booking) => [(int) $booking->seat => $booking->gender]));
 
         $trips = $available
             ->when($filters['vehicle'] ?? null, fn (Collection $trips, string $vehicle) => $trips->filter(fn (Trip $trip) => $trip->vehicle->value === $vehicle))
@@ -105,6 +108,7 @@ class BookingController extends Controller
             'seats.*' => ['required', 'integer', 'distinct', 'between:1,'.$capacity],
             'seat' => ['required_without:seats', 'integer', 'between:1,'.$capacity],
             'passenger' => ['required', 'string', 'max:100'],
+            'gender' => ['required', Rule::enum(Gender::class)],
             'phone' => ['required', 'string', 'regex:/^\+?[0-9 ()-]{8,20}$/'],
             'email' => ['required', 'email', 'max:254'],
         ]);
@@ -116,6 +120,7 @@ class BookingController extends Controller
                 'service' => $trip->code,
                 'day' => $day,
                 'passenger' => $data['passenger'],
+                'gender' => $data['gender'],
                 'phone' => $data['phone'],
                 'email' => $data['email'],
                 'reference' => (string) Str::uuid(),
@@ -142,6 +147,7 @@ class BookingController extends Controller
             'seatNoun' => $trip->vehicle->seatNoun(),
             'fare' => $trip->fare,
             'passenger' => $data['passenger'],
+            'gender' => Gender::from($data['gender'])->label(),
             'phone' => $data['phone'],
             'rows' => array_map(fn (array $row): array => [
                 'label' => $trip->vehicle->seatLabel((int) $row['seat']),

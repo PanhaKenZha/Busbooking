@@ -23,7 +23,29 @@ class BookingTest extends TestCase
      */
     private function passenger(): array
     {
-        return ['day' => self::TOMORROW, 'passenger' => 'Guest', 'phone' => '012 345 678', 'email' => 'guest@example.com'];
+        return ['day' => self::TOMORROW, 'passenger' => 'Guest', 'gender' => 'female', 'phone' => '012 345 678', 'email' => 'guest@example.com'];
+    }
+
+    public function test_a_valid_gender_is_required_to_book(): void
+    {
+        Trip::factory()->van()->create(['code' => 'PNH-REP-1300V', 'departs_at' => '13:00']);
+
+        $this->post('/book/PNH-REP-1300V', ['gender' => ''] + $this->passenger() + ['seat' => 2])->assertSessionHasErrors('gender');
+        $this->post('/book/PNH-REP-1300V', ['gender' => 'other'] + $this->passenger() + ['seat' => 2])->assertSessionHasErrors('gender');
+        $this->assertDatabaseCount('bookings', 0);
+    }
+
+    public function test_sold_seats_carry_the_travellers_gender_to_the_seat_picker(): void
+    {
+        Trip::factory()->create(['code' => 'PNH-REP-2030S', 'departs_at' => '20:30']);
+
+        $this->post('/book/PNH-REP-2030S', $this->passenger() + ['seats' => [17]])->assertSessionHas('ticket');
+        $this->post('/book/PNH-REP-2030S', ['gender' => 'male'] + $this->passenger() + ['seats' => [18]])->assertSessionHas('ticket');
+
+        $this->assertDatabaseHas('bookings', ['service' => 'PNH-REP-2030S', 'seat' => 17, 'gender' => 'female']);
+        $this->get('/?day='.self::TOMORROW)
+            ->assertSee('Guest · ប្រុស · 012 345 678')
+            ->assertSee('data-reserved="{&quot;17&quot;:&quot;female&quot;,&quot;18&quot;:&quot;male&quot;}"', false);
     }
 
     public function test_group_reservation_never_partially_books_a_conflicting_selection(): void
