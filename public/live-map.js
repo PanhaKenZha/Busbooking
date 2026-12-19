@@ -1,8 +1,9 @@
 /**
  * Live map: every NhaTrip vehicle on the road right now, placed along the
  * real road between its two cities by how far through its timetabled
- * journey it is. Positions are estimates from the timetable, not GPS, and
- * refresh every minute. The map only loads once it scrolls into view.
+ * journey it is. Positions are estimates from the timetable, not GPS: they
+ * refresh every minute and each pin glides along its road in between. The
+ * map only loads once it scrolls into view.
  */
 import {t} from './i18n.js';
 
@@ -12,14 +13,18 @@ const kinds={sleeper:'#213d84',bus:'#3b5bdb',van:'#ff8a3d'};
 const busIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3h12a3 3 0 0 1 3 3v10a2 2 0 0 1-1 1.7V20a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2.3A2 2 0 0 1 3 16V6a3 3 0 0 1 3-3zm-1 4v5h14V7zm2 7.5a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm10 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg>';
 let map, roads, cityLayer=null;
 const markers=new Map();
+/** @type {Map<string,{path:number[][],progress:number,perMs:number,since:number}>} */
+const journeys=new Map();
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let onScreen=false, zooming=false;
 
 const escape=text=>String(text).replace(/[&<>"']/g,character=>`&#${character.charCodeAt(0)};`);
 const duration=minutes=>[Math.floor(minutes/60)&&t(':hoursម៉ោង',{hours:Math.floor(minutes/60)}),minutes%60&&t(':minutesនាទី',{minutes:minutes%60})].filter(Boolean).join(' ')||t('ជិតដល់');
 
 if(section && window.L){
     const observer=new IntersectionObserver(entries=>{
-        if(!entries.some(entry=>entry.isIntersecting))return;
-        observer.disconnect();
+        onScreen=entries.some(entry=>entry.isIntersecting);
+        if(!onScreen || map)return;
         start();
     },{rootMargin:'300px'});
     observer.observe(section);
@@ -38,6 +43,8 @@ async function start(){
     const crowded=()=>map.getContainer().classList.toggle('far',map.getZoom()<8.5);
     map.on('zoomend',crowded);
     crowded();
+    map.on('zoomstart',()=>zooming=true);
+    map.on('zoomend',()=>zooming=false);
     roads=await (await fetch('/assets/nhatrip/roads.json')).json();
     const searched=[section.dataset.from,section.dataset.to];
     for(const [key,points] of Object.entries(roads)){
@@ -47,6 +54,23 @@ async function start(){
     }
     await refresh();
     setInterval(refresh,60000);
+    if(!still)setInterval(glide,250);
+}
+
+/** Where a vehicle should be now, running on from its last reported progress. */
+function whereNow(code){
+    const journey=journeys.get(code);
+    return along(journey.path,journey.progress+journey.perMs*(performance.now()-journey.since));
+}
+
+/** Move every pin a little further along its road while the map is in view. */
+function glide(){
+    if(!onScreen || zooming || document.hidden)return;
+    for(const [code,marker] of markers){
+        const {at,heading}=whereNow(code);
+        marker.setLatLng(at);
+        marker.getElement()?.firstElementChild?.style.setProperty('--heading',heading+'deg');
+    }
 }
 
 /** The road from one city to the other, in travelling order. */
@@ -59,9 +83,11 @@ function road(from,to){
  * The point a fraction of the way along a road, measuring each stretch on
  * the ground, and the compass heading of travel there.
  */
+const stretches=new WeakMap();
 function along(points,fraction){
     const flat=([lat,lng])=>[lng*Math.cos(lat*Math.PI/180),lat];
-    const lengths=points.slice(1).map((point,i)=>Math.hypot(...flat(point).map((value,axis)=>value-flat(points[i])[axis])));
+    if(!stretches.has(points))stretches.set(points,points.slice(1).map((point,i)=>Math.hypot(...flat(point).map((value,axis)=>value-flat(points[i])[axis]))));
+    const lengths=stretches.get(points);
     let remaining=lengths.reduce((sum,length)=>sum+length,0)*Math.min(1,Math.max(0,fraction));
     for(let i=0;i<lengths.length;i++){
         if(remaining<=lengths[i] || i===lengths.length-1){
@@ -103,22 +129,25 @@ async function refresh(){
     for(const vehicle of data.vehicles){
         const path=road(vehicle.from,vehicle.to);
         if(!path)continue;
-        const {at,heading}=along(path,vehicle.progress);
+        journeys.set(vehicle.code,{path,progress:vehicle.progress,since:performance.now(),
+            perMs:vehicle.minutesLeft>0?(1-vehicle.progress)/(vehicle.minutesLeft*60000):0});
+        const {at,heading}=whereNow(vehicle.code);
         seen.add(vehicle.code);
         let marker=markers.get(vehicle.code);
         if(marker){
-            marker.setLatLng(at).setIcon(pin(vehicle,heading)).setPopupContent(card(vehicle));
+            marker.setLatLng(at).setPopupContent(card(vehicle));
+            marker.getElement()?.firstElementChild?.style.setProperty('--heading',heading+'deg');
         }else{
             marker=L.marker(at,{icon:pin(vehicle,heading),title:vehicle.code,riseOnHover:true}).bindPopup(card(vehicle)).addTo(map);
             markers.set(vehicle.code,marker);
         }
-        rows.push({vehicle,marker,at});
+        rows.push({vehicle,marker});
     }
     for(const [code,marker] of markers){
-        if(!seen.has(code)){marker.remove();markers.delete(code)}
+        if(!seen.has(code)){marker.remove();markers.delete(code);journeys.delete(code)}
     }
     rows.sort((a,b)=>a.vehicle.minutesLeft-b.vehicle.minutesLeft);
-    list.replaceChildren(...rows.map(({vehicle,marker,at})=>{
+    list.replaceChildren(...rows.map(({vehicle,marker})=>{
         const item=document.createElement('li');
         const button=document.createElement('button');
         button.type='button';
@@ -129,7 +158,7 @@ async function refresh(){
             <i class="track"><i style="width:${Math.round(vehicle.progress*100)}%"></i></i></span>
             <em>${duration(vehicle.minutesLeft)}</em>`;
         button.onclick=()=>{
-            map.flyTo(at,10,{duration:.8});
+            map.flyTo(marker.getLatLng(),10,{duration:.8});
             marker.openPopup();
             section.querySelector('.live-map').scrollIntoView({behavior:'smooth',block:'nearest'});
         };

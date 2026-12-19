@@ -286,25 +286,44 @@ function go(to){
         $('#results').scrollIntoView();
     }
 }
-function setVehicle(type,seats){
+function setVehicle(type,seats,{drive=false}={}){
     document.body.dataset.vehicle=type;
     for(const name of document.querySelectorAll('.models [data-model]'))name.hidden=name.dataset.model!==type;
     for(const dot of document.querySelectorAll('.models [data-dot]'))dot.classList.toggle('on',dot.dataset.dot===type);
     if(!coach)return;
     $('#labels').replaceChildren(...seats.map(place=>place.button),...(type==='sleeper'?[toilet.button]:[]));
-    coach.vehicle(type,seats,type==='sleeper'?toilet:null);
+    coach.vehicle(type,seats,type==='sleeper'?toilet:null,{drive});
 }
 // The hero's ‹ › arrows step through the fleet, keeping the same view.
 const fleetOrder=[...document.querySelectorAll('.models [data-model]')].map(name=>name.dataset.model);
 document.querySelectorAll('.models [data-turn]').forEach(arrow=>arrow.onclick=()=>{
     const at=fleetOrder.indexOf(document.body.dataset.vehicle);
     const type=fleetOrder[(at+Number(arrow.dataset.turn)+fleetOrder.length)%fleetOrder.length];
-    setVehicle(type,type==='sleeper'?berths:buildSeatmap(type,new Map()));
+    setVehicle(type,type==='sleeper'?berths:buildSeatmap(type,new Map()),{drive:true});
 });
 // The top bar turns solid once the page scrolls under it.
 const markScrolled=()=>document.body.classList.toggle('scrolled',scrollY>40);
 addEventListener('scroll',markScrolled,{passive:true});
 markScrolled();
+// Light and dark mode, remembered on this device.
+$('#theme').onclick=()=>{
+    const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
+    document.documentElement.dataset.theme=theme;
+    localStorage.setItem('nhatrip-theme',theme);
+};
+// Cards glide up softly the first time they scroll into view.
+const reveal=new IntersectionObserver(entries=>{
+    for(const entry of entries){
+        if(!entry.isIntersecting)continue;
+        entry.target.classList.add('shown');
+        reveal.unobserve(entry.target);
+    }
+},{rootMargin:'0px 0px -40px'});
+document.querySelectorAll('.ride,.fleet article,.promises li').forEach((card,i)=>{
+    card.classList.add('reveal');
+    card.style.setProperty('--reveal-delay',(i%6)*45+'ms');
+    reveal.observe(card);
+});
 $('#labels').hidden=true;
 document.querySelectorAll('.trip').forEach(card=>card.onclick=()=>{
     trip=card;

@@ -120,15 +120,17 @@ return [
 
     /*
      * Ways to pay the conductor when boarding, shown in the footer:
-     * [name, what it is]. Only list partners NhaTrip really works with.
+     * [name, what it is, logo file in public/partners]. Only list
+     * partners NhaTrip really works with, and use logos with permission.
      */
     'payment_partners' => [
-        ['ABA Pay', 'ធនាគារ'],
-        ['ACLEDA', 'ធនាគារ'],
-        ['Wing', 'កាបូបលុយ'],
-        ['KHQR', 'ស្កេន QR ជាតិ'],
-        ['Visa · Mastercard', 'កាតធនាគារ'],
-        ['សាច់ប្រាក់', 'រៀល ឬដុល្លារ'],
+        ['ABA Pay', 'ធនាគារ', 'aba.webp'],
+        ['ACLEDA', 'ធនាគារ', 'acleda.webp'],
+        ['Wing Bank', 'ធនាគារ', 'wing.svg'],
+        ['KHQR', 'ស្កេន QR ជាតិ', 'khqr.svg'],
+        ['Visa', 'កាតធនាគារ', 'visa.svg'],
+        ['Mastercard', 'កាតធនាគារ', 'mastercard.svg'],
+        ['សាច់ប្រាក់', 'រៀល ឬដុល្លារ', 'cash.svg'],
     ],
 
     /*

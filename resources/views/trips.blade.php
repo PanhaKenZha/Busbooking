@@ -13,6 +13,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/booking.css">
+<meta name="color-scheme" content="light dark">
+<script>document.documentElement.dataset.theme = localStorage.getItem('nhatrip-theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>
 <link rel="icon" type="image/svg+xml" href="/logo-mark.svg">
 <link rel="stylesheet" href="/leaflet/leaflet.css">
 <script src="/leaflet/leaflet.js" defer></script>
@@ -51,6 +53,10 @@
         <a href="#help">{{ __('ជំនួយ') }}</a>
     </nav>
     <x-language-switch class="top" />
+    <button id="theme" type="button" aria-label="{{ __('ប្ដូរពន្លឺ ឬងងឹត') }}" title="{{ __('ប្ដូរពន្លឺ ឬងងឹត') }}">
+        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6a8.6 8.6 0 1 0 11 11z"/></svg>
+    </button>
     <ol class="steps" aria-label="{{ __('ដំណាក់កាលកក់') }}">
         <li><i>1</i><span>{{ __('ជើងរថយន្ត') }}</span></li>
         <li><i>2</i><span>{{ __('ជ្រើសកន្លែង') }}</span></li>
@@ -305,8 +311,8 @@
             <section class="partners" aria-labelledby="partnersTitle">
                 <h3 id="partnersTitle">{{ __('ដៃគូទូទាត់') }} <small>{{ __('បង់ពេលឡើងរថយន្តតាមរយៈ') }}</small></h3>
                 <ul>
-                    @foreach(config('nhatrip.payment_partners') as [$name, $kind])
-                        <li><b>{{ __($name) }}</b><small>{{ __($kind) }}</small></li>
+                    @foreach(config('nhatrip.payment_partners') as [$name, $kind, $logo])
+                        <li title="{{ __($name) }}"><img src="/partners/{{ $logo }}" alt="{{ __($name) }}" height="34" loading="lazy"><small>{{ __($kind) }}</small></li>
                     @endforeach
                 </ul>
             </section>

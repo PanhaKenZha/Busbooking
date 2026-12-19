@@ -807,7 +807,41 @@ export function createCoach(canvas, berths) {
     const smooth=(t)=>T.MathUtils.smoothstep(t,0,1);
     const fleet=new Map();
     let seated=null, places=berths;
-    function vehicle(type,seats,toilet=null){
+    // Stepping through the fleet with ‹ ›: the current vehicle pulls away along
+    // its heading, the next one rolls in from behind and brakes to a stop.
+    let convoy=null, slide=0, pitch=0;
+    const offstage=34;
+    function vehicle(type,seats,toilet=null,{drive=false}={}){
+        const swap=()=>swapVehicle(type,seats,toilet);
+        if(drive && !reduced && goal===0 && progress===0){
+            convoy={leg:'out',t:0,from:slide,next:swap};
+            start();
+            return;
+        }
+        convoy=null;
+        slide=pitch=0;
+        swap();
+    }
+    function roll(dt){
+        convoy.t=Math.min(1,convoy.t+dt/(convoy.leg==='out'?.55:.85));
+        const t=convoy.t;
+        if(convoy.leg==='out'){
+            slide=blend(convoy.from,-offstage,t**2.6);
+            pitch=-.03*Math.min(1,t*4);
+            if(t===1){
+                convoy.next();
+                convoy={leg:'in',t:0};
+            }
+        }else{
+            slide=offstage*(1-t)**3;
+            pitch=.035*Math.sin(Math.PI*Math.min(1,t*1.15))*(1-t*.6);
+            if(t===1){
+                convoy=null;
+                slide=pitch=0;
+            }
+        }
+    }
+    function swapVehicle(type,seats,toilet){
         const change=type==='sleeper' ? !!seated : seated!==fleet.get(type);
         if(change){
             aisle=aisleGoal=along=route=alongGoal=0;
@@ -870,6 +904,11 @@ export function createCoach(canvas, berths) {
             });
         }
         shadow.material.opacity=Math.max(opacity,.55*picking);
+        shadow.position.x=slide;
+        for(const body of seated?[seated.exterior,seated.room]:[shell]){
+            body.position.x=slide;
+            body.rotation.z=pitch;
+        }
         if(shell.visible) shell.traverse(m=>{
             for(const material of [].concat(m.material ?? [])){
                 material.transparent=true;
@@ -892,7 +931,7 @@ export function createCoach(canvas, berths) {
             g.visible=!seated && progress>.14 && (!cabin || i===focus.level || stack>.99);
             g.scale.y=verticalScale;
             g.scale.z=1+.22*stack;
-            g.position.set(0,blend(1.03+i*1.36,0,explode)+i*1.36*verticalScale*stack,(i?-1:1)*1.91*explode*(1-stack));
+            g.position.set(slide,blend(1.03+i*1.36,0,explode)+i*1.36*verticalScale*stack,(i?-1:1)*1.91*explode*(1-stack));
         });
         // Keep one walking height along the bunks, dipping only at the two ends.
         const byDriver=smooth((route+2)/2)*(1-smooth((route-1.55)/1.45));
@@ -1021,9 +1060,10 @@ export function createCoach(canvas, berths) {
         const settling=Math.abs(aimYaw-cabinYaw)+Math.abs(aimPitch-cabinPitch)+Math.abs(aimZoom-zoom)>.0002;
         const driving=goal===2 && progress>1.3 && !reduced;
         if(driving) outdoors.scroll(dt);
+        if(convoy)roll(dt);
         render();
         peek=move(peek,peekGoal,.8);
-        if(peek!==peekGoal || progress!==goal || turn!==looking || driving || settling || aisle!==aisleGoal || route!==alongGoal || pendingBed) frame=requestAnimationFrame(animate);
+        if(peek!==peekGoal || progress!==goal || turn!==looking || driving || settling || aisle!==aisleGoal || route!==alongGoal || pendingBed || convoy) frame=requestAnimationFrame(animate);
     }
     function start(){
         if(!frame){last=performance.now();frame=requestAnimationFrame(animate)}

@@ -49,6 +49,17 @@ class LanguageTest extends TestCase
         $this->get('/?lang=km')->assertSee('<html lang="km">', false);
     }
 
+    public function test_the_footer_shows_each_payment_partner_logo_and_the_theme_switch(): void
+    {
+        $response = $this->get('/?lang=en')->assertOk()
+            ->assertSee('aria-label="Switch light or dark mode"', false);
+
+        foreach (config('nhatrip.payment_partners') as [$name, $kind, $logo]) {
+            $this->assertFileExists(public_path('partners/'.$logo));
+            $response->assertSee('src="/partners/'.$logo.'"', false);
+        }
+    }
+
     public function test_an_unknown_language_falls_back_to_khmer(): void
     {
         $this->get('/?lang=fr')->assertOk()->assertSee('<html lang="km">', false);
