@@ -9,8 +9,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/booking.css">
+<link rel="icon" type="image/svg+xml" href="/logo-mark.svg">
+<link rel="stylesheet" href="/leaflet/leaflet.css">
+<script src="/leaflet/leaflet.js" defer></script>
 <script type="importmap">{"imports":{"three":"/three/three.module.min.js"}}</script>
 <script type="module" src="/booking.js"></script>
+<script type="module" src="/live-map.js"></script>
+<script type="module" src="/tilt.js"></script>
 </head>
 <body data-step="0" data-vehicle="sleeper">
 <canvas id="coach" aria-hidden="true"></canvas>
@@ -33,9 +38,10 @@
 </div>
 
 <header class="topbar">
-    <a href="/" class="brand"><i>N</i> NhaTrip</a>
+    <a href="/" class="brand"><img class="mark" src="/logo-mark.svg" alt="" width="34" height="34"> NhaTrip</a>
     <nav class="links" aria-label="ម៉ឺនុយ">
         <a href="#results">ជើងរថយន្ត</a>
+        <a href="#live">ផែនទីផ្ទាល់</a>
         <a href="#fleet">ប្រភេទរថយន្ត</a>
         <a href="#help">ជំនួយ</a>
     </nav>
@@ -155,6 +161,7 @@
             @php($left = $capacity - $taken->count())
             @php($arrival = $trip->arrivalOn($day))
             <article class="ride" data-vehicle="{{ $trip->vehicle->value }}">
+                <figure class="ride-art" aria-hidden="true"><img src="/assets/nhatrip/fleet-{{ $trip->vehicle->value }}.webp" alt="" width="520" loading="lazy"></figure>
                 <div class="when">
                     <div class="times">
                         <b>{{ $trip->time() }}</b>
@@ -203,11 +210,25 @@
         @endforelse
         </div>
 
+        <section id="live" class="live" data-from="{{ $from }}" data-to="{{ $to }}">
+            <div class="heading">
+                <div>
+                    <h2>រថយន្តកំពុងធ្វើដំណើរ <em class="on-air">ផ្ទាល់</em></h2>
+                    <p>ទីតាំងប៉ាន់ស្មានតាមម៉ោងចេញ និងរយៈពេលធ្វើដំណើរ · ធ្វើបច្ចុប្បន្នភាពរៀងរាល់នាទី <span id="liveUpdated"></span></p>
+                </div>
+            </div>
+            <div class="live-body">
+                <div id="liveMap" class="live-map" role="region" aria-label="ផែនទីរថយន្តកំពុងធ្វើដំណើរ" tabindex="0"></div>
+                <ol id="liveList" class="live-list" aria-live="polite"></ol>
+            </div>
+        </section>
+
         <section id="fleet" class="fleet">
             <h2>ប្រភេទរថយន្តរបស់យើង</h2>
             <div>
                 @foreach(\App\VehicleType::cases() as $type)
                     <article>
+                        <img class="fleet-art" src="/assets/nhatrip/fleet-{{ $type->value }}.webp" alt="" width="520" loading="lazy">
                         <h3>{{ $type->label() }}</h3>
                         <p><b>{{ $type->capacity() }}</b> {{ $type->seatNoun() }}</p>
                         <ul class="perks">
@@ -222,7 +243,7 @@
 
         <footer id="help" class="site">
             <div>
-                <a href="/" class="brand"><i>N</i> NhaTrip</a>
+                <a href="/" class="brand"><img class="mark" src="/logo-mark.svg" alt="" width="34" height="34"> NhaTrip</a>
                 <p>សំបុត្រត្រូវបានបញ្ជាក់ភ្លាមៗ។ បង់ប្រាក់នៅពេលឡើងរថយន្ត។ សូមមកដល់ស្ថានីយមុនម៉ោងចេញ ៣០ នាទី ហើយបង្ហាញលេខកូដកក់។</p>
             </div>
             <div>
@@ -300,7 +321,7 @@
 @if($ticket = session('ticket'))
 <dialog class="notice ticket" aria-labelledby="ticketTitle">
     <header>
-        <span class="brand"><i>N</i> NhaTrip</span>
+        <span class="brand"><img class="mark" src="/logo-mark.svg" alt="" width="34" height="34"> NhaTrip</span>
         <b>សំបុត្រអេឡិចត្រូនិច</b>
         <em>បានបញ្ជាក់</em>
     </header>
