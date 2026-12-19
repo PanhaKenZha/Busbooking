@@ -1,5 +1,5 @@
 /* ---------- Foundations ---------- */
-:root{--ink:#10202a;--muted:#5b6b73;--line:#e2e6ef;--bg:#f4f5fa;--brand:#334ca5;--brand-dark:#243575;--accent:#d9a646;--free:#aec8ff;--picked:#f4aa69;--taken:#9295c9}
+:root{--ink:#10202a;--muted:#5b6b73;--line:#e2e6ef;--bg:#f4f5fa;--brand:#334ca5;--brand-dark:#243575;--accent:#d9a646;--free:#aec8ff;--picked:#f4aa69;--taken:#8d90a8;--chosen:#ee8429}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{scroll-behavior:smooth;scroll-padding-top:12px}
@@ -112,8 +112,26 @@ footer.site a:hover{color:#ffcb9f}
 #labels{visibility:hidden}
 .mapped #labels,.flat #labels{visibility:visible}
 #labels button{position:absolute;transform:translate(-50%,-50%);background:none;box-shadow:none;border:none;backdrop-filter:none;padding:0;border-radius:6px;font-size:clamp(11px,1.1vw,18px);font-weight:750;color:#18274a}
-#labels button:enabled:hover,#labels button[aria-pressed=true]{outline:2px solid #3549b1}
 #labels button:disabled{opacity:1;color:#333250}
+/* Number chips floating over each 3D seat or berth while picking. */
+body:not(.flat) #labels button{transform:translate(-50%,-100%);min-width:28px;padding:1px 7px;border-radius:11px;background:#fffffff0;color:#1b2a55;font:700 12px/18px system-ui,sans-serif;box-shadow:0 2px 8px #10204a40;transition:transform .15s,background .15s,color .15s}
+body:not(.flat) #labels button:enabled:hover,body:not(.flat) #labels button.hovered:enabled{background:var(--brand);color:white;transform:translate(-50%,-100%) scale(1.15);z-index:1}
+body:not(.flat) #labels button[aria-pressed=true]{background:var(--chosen);color:white;z-index:1}
+body:not(.flat) #labels button[aria-pressed=true]:before{content:"✓ "}
+body:not(.flat) #labels button:disabled{background:#4b5068b8;color:#e3e6ef;font-weight:600;cursor:not-allowed;box-shadow:none}
+body:not(.flat) #labels button:focus-visible{outline:2px solid white;outline-offset:1px}
+#seatTip{position:fixed;z-index:7;transform:translate(-50%,calc(-100% - 30px));display:grid;gap:1px;min-width:190px;padding:10px 14px;border-radius:14px;background:#10172ff2;color:#e9eefc;font-size:13px;line-height:1.5;text-align:center;pointer-events:none;box-shadow:0 12px 30px #0a102640;white-space:nowrap}
+#seatTip:after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:2px}
+#seatTip.below{transform:translate(-50%,8px)}
+#seatTip.below:after{bottom:auto;top:-6px}
+#seatTip b{font-size:16px;color:white}
+#seatTip span{color:#b9c4e4;font-size:12px}
+#seatTip em{font-style:normal;font-weight:600;color:#9fe3b3}
+#seatTip[data-state=chosen] em{color:#ffc58e}
+#seatTip[data-state=sold] em{color:#c3c6d4}
+body:not(.mapped) #seatTip{display:none}
+#pickHint{display:none;position:fixed;left:50%;bottom:calc(3vh + 84px);transform:translateX(-50%);margin:0;padding:6px 14px;border-radius:20px;background:#ffffffc7;backdrop-filter:blur(10px);color:var(--muted);font-size:12px;white-space:nowrap;pointer-events:none}
+.mapped #pickHint{display:block}
 .legend{position:absolute;top:5vh;left:50%;transform:translateX(-50%);display:flex;gap:16px;white-space:nowrap;font-size:14px}
 .legend span:before{content:"";display:inline-block;background:var(--free);width:12px;height:12px;border-radius:4px;margin-right:6px}
 .legend span:nth-child(2):before{background:var(--picked)}
@@ -178,13 +196,14 @@ body{background:white}
 }
 
 /* ---------- 3D coach, photos and turn controls ---------- */
-body:not(.flat):not([data-step="1"]) #coach{pointer-events:auto;touch-action:none;cursor:grab}
+body:not(.flat) #coach{pointer-events:auto;touch-action:none;cursor:grab}
 [data-step="0"]:not(.flat) #coach{touch-action:pan-y}
 #coach:active{cursor:grabbing!important}
 .flat canvas{display:none}
 .flat #labels{position:absolute;top:23%;left:5%;width:90%;display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 .flat #labels button{position:static;transform:none;background:var(--free);height:6vh}
 .flat #labels button:disabled{background:var(--taken)}
+.flat #labels button:enabled:hover,.flat #labels button[aria-pressed=true]{outline:2px solid #3549b1}
 .flat #labels button[aria-pressed=true]{background:var(--picked)}
 /* ---------- Small screens ---------- */
 @media(max-width:980px){
@@ -208,6 +227,7 @@ footer.site{grid-template-columns:1fr;margin:36px -16px 0;padding:30px 16px}
 #bar{width:96%;border-radius:21px;justify-content:center;padding:8px;bottom:1vh;gap:6px}
 #bar div{max-width:none;width:100%;text-align:center}
 .legend{top:70px}
+#pickHint{bottom:calc(1vh + 112px);font-size:11px;white-space:normal;width:max-content;max-width:92vw;text-align:center}
 #seatmap{--size:min(42px,11vw);gap:7px;padding:22px 12px 18px}
 #seatmap .driver{width:var(--size);height:var(--size)}
 .cabin{gap:4px}
@@ -218,9 +238,6 @@ footer.site{grid-template-columns:1fr;margin:36px -16px 0;padding:30px 16px}
 .models button[aria-pressed=true],.models button:hover{background:var(--brand)}
 .flat .models{display:none}
 #labels button i{font-style:normal}
-body:not([data-vehicle="sleeper"]) #labels button{background:#bdd1ff;font:700 clamp(11px,1.35vw,16px) system-ui}
-body:not([data-vehicle="sleeper"]) #labels button:disabled{background:var(--taken)}
-body:not([data-vehicle="sleeper"]) #labels button[aria-pressed=true]{background:var(--picked)}
 .inside .brand{background:#10172feb;padding:5px 12px;border-radius:30px;color:white}
 @media(max-width:800px),(max-height:650px){
 .models{display:flex;top:50svh;left:50%;transform:translateX(-50%);white-space:nowrap}

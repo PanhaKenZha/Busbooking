@@ -21,6 +21,7 @@
     <a href="/?vehicle=sleeper#results">ជ្រើសជើងរថយន្ត</a>
 </nav>
 <div id="labels"></div>
+<div id="seatTip" role="status" hidden></div>
 <div id="walkStops"></div>
 <div id="walkGuide" aria-live="polite">
     <span id="viewingBed"></span>
@@ -227,6 +228,7 @@
 
 <section id="map" hidden>
     <div class="legend"><span>ទំនេរ</span><span>បានជ្រើសរើស</span><span>បានកក់</span></div>
+    <p id="pickHint">អូសដើម្បីបង្វិល · រំកិល ឬច្បិចដើម្បីពង្រីក · ចុចលើ<span id="pickNoun">កៅអី</span>ដើម្បីជ្រើសរើស</p>
     <div class="cabin">
         <div id="seatmap" aria-label="ផែនទីកៅអី"></div>
     </div>

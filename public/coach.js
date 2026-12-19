@@ -4,6 +4,7 @@ import {cabinLight} from './cabin-light.js';
 import {RoundedBoxGeometry} from './three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {createScenery} from './scenery.js';
 import {seatedVehicle} from './seated.js';
+import {seatDressing} from './seat-dressing.js';
 
 export function createCoach(canvas, berths) {
     const renderer = new T.WebGLRenderer({canvas, antialias:true, alpha:true});
@@ -361,6 +362,7 @@ export function createCoach(canvas, berths) {
         for(let x=0;x<w;x+=4){c.fillStyle='#0002';c.fillRect(x,0,1,h)}
     },6,10);
     const blanket=new T.MeshStandardMaterial({color:0x9f542f,map:knit,normalMap:weave,roughness:.95});
+    const dressing=seatDressing({merge,pattern,blanket});
     const tassels=new T.MeshStandardMaterial({color:0x9f542f,roughness:.95,side:T.DoubleSide,alphaTest:.5,
         alphaMap:pattern(128,16,(c,w,h)=>{
             c.fillStyle='#fff';
@@ -648,6 +650,20 @@ export function createCoach(canvas, berths) {
     const orbit=0;
     let outsideYaw=0, outsidePitch=0, cabinYaw=0, cabinPitch=0;
     let aimYaw=0,aimPitch=0,zoom=1,aimZoom=1;
+    // Seat picking looks down into a cutaway cabin the traveller can orbit.
+    let pickYaw=0,pickPitch=0,pickZoom=1,hovered=null;
+    const cut=new T.Plane(new T.Vector3(0,-1,0),0), cutaway=[cut], whole=[];
+    const raycaster=new T.Raycaster();
+    const resetPick=()=>{pickYaw=pickPitch=0;pickZoom=1;hovered=null};
+    const anchorOf=place=>seated?seated.room:decks[place.level];
+    /**
+     * Where a place's number chip and details card sit on screen.
+     */
+    function screenOf(place){
+        const point=seated?v(place.x+.2,1.74,place.z):v(place.x+.1,.98,place.z);
+        anchorOf(place).localToWorld(point).project(camera);
+        return {x:(point.x+1)/2*width,y:(1-point.y)/2*height,visible:point.z<1};
+    }
     // Move sideways over the rail before travelling along the centre aisle.
     let aisle=0, aisleGoal=0, along=0, alongGoal=0, direction=1, original;
     let pendingBed=null;
@@ -745,6 +761,7 @@ export function createCoach(canvas, berths) {
             progress=goal=0;
             outsideYaw=outsidePitch=cabinYaw=cabinPitch=0;
             focus=null;
+            resetPick();
             if(seated)seated.exterior.visible=seated.room.visible=false;
             if(type!=='sleeper' && !fleet.has(type)){
                 const model=seatedVehicle(type,{details,box,disk,mesh,text,ink,glass,chrome,timber,glow,merge,shadeBelow,leather,grain,weave});
@@ -757,6 +774,8 @@ export function createCoach(canvas, berths) {
         markers.clear();
         places=seated?seats:berths;
         seated?.bind(places);
+        hovered=null;
+        dressing.dress(places,anchorOf);
         shadow.scale.set(seated?seated.length/14:1,1,seated?seated.side/1.5:1);
         render();
     }
@@ -766,10 +785,18 @@ export function createCoach(canvas, berths) {
         const open=smooth(progress), inside=smooth(progress-1);
         const explode=smooth((progress-.32)/.68);
         const lift=smooth(progress/.65);
+        // Sold places go grey under their traveller, chosen ones glow amber
+        // and the one under the pointer brightens, all fading to plain
+        // upholstery once the camera is inside.
+        const picking=smooth(1-Math.abs(progress-1)/.55);
         for(const b of places){
-            b.material.color.setHex(b.button.disabled?0x9295c9:b.button.getAttribute('aria-pressed')==='true'?0xf4aa69:0xaec8ff);
+            const sold=b.button.disabled, chosen=b.button.getAttribute('aria-pressed')==='true';
+            const hot=b===hovered && !sold;
+            b.material.color.setHex(sold?0x8d90a8:chosen?0xf4aa69:hot?0xd8e5ff:0xaec8ff);
             b.material.color.lerp(fabric,inside);
+            b.material.emissive.setHex(chosen?0x7a3300:hot?0x1c3270:0).multiplyScalar(picking);
         }
+        dressing.mark(places,hovered,picking);
         const opacity=1-smooth((progress-.14)/.33);
         shell.visible=!seated && opacity>0;
         if(seated){
@@ -782,7 +809,7 @@ export function createCoach(canvas, berths) {
                 part.material.opacity=opacity;
             });
         }
-        shadow.material.opacity=opacity;
+        shadow.material.opacity=Math.max(opacity,.55*picking);
         if(shell.visible) shell.traverse(m=>{
             for(const material of [].concat(m.material ?? [])){
                 material.transparent=true;
@@ -824,11 +851,16 @@ export function createCoach(canvas, berths) {
         const distance=seated
             ? Math.max(mobile?seated.length*2.15:seated.side*6.5,(mobile?seated.side*4.5:seated.length*1.86)/aspect)+1
             : Math.max(mobile?31:17,(mobile?14.3:26.5)/aspect);
-        const angle=blend(.19+.09*orbit+outsidePitch,Math.PI/2-.0001,open);
-        const yaw=blend(-.82+.98*orbit+outsideYaw,0,lift);
-        const target=v(-.88*(1-orbit)*(1-open),blend(1.65,0,open),0);
+        // A three-quarter view down into the cabin, side on for wide screens
+        // and from behind for tall ones, so the whole floor plan fits.
+        const pickAngle=T.MathUtils.clamp((seated && !mobile?.98:1.12)+pickPitch,.42,Math.PI/2-.0001);
+        const pickTurn=(mobile?Math.PI/2:-.16)+pickYaw;
+        const framing=(mobile?(van?.95:seated?.86:.86):(van?1.12:seated?.9:1.03))/pickZoom;
+        const angle=blend(.19+.09*orbit+outsidePitch,pickAngle,open);
+        const yaw=blend(-.82+.98*orbit+outsideYaw,pickTurn,lift);
+        const target=v(-.88*(1-orbit)*(1-open),blend(1.65,seated?.55:.3,open),0);
         const eye=v(Math.sin(yaw)*Math.cos(angle),Math.sin(angle),Math.cos(yaw)*Math.cos(angle))
-            .multiplyScalar(blend(radius,distance,open)).add(target);
+            .multiplyScalar(blend(radius,distance*framing,open)).add(target);
         const up=v(0,1,0);
         if(inside && focus && seated){
             const {x,z}=focus;
@@ -869,24 +901,24 @@ export function createCoach(canvas, berths) {
         camera.position.copy(eye);
         camera.up.copy(up);
         camera.lookAt(target);
-        camera.rotateZ((mobile?Math.PI/2:0)*open*(1-inside));
         camera.fov=36+inside*((78+aisle*(seated?14:5))/zoom-36);
         camera.aspect=aspect;
-        camera.setViewOffset(width,height,mobile?0:-width*.087*(1-open),height*((mobile?.09:.115)*(1-open)+.037*open*(1-inside)),width,height);
+        camera.setViewOffset(width,height,mobile?0:-width*.087*(1-open),height*((mobile?.09:.115)*(1-open)+(mobile?.085:.037)*open*(1-inside)),width,height);
         camera.updateProjectionMatrix();
         camera.updateMatrixWorld();
         scene.environmentIntensity=blend(1.05,.32,warmth);
+        // Slice the roof, racks and upper walls off while picking, lifting
+        // the cut away as the camera moves in or out.
+        cut.constant=(seated?1.68:1.06)+(1-picking)*3.5;
+        renderer.clippingPlanes=picking>0?cutaway:whole;
         if(progress===2)drawCabin(scene);
         else renderer.render(scene,camera);
         markBeds();
         if(progress===1){
             for(const b of places){
-                const p=seated?v(b.x-.06,.68,b.z).project(camera):v(deckX(b.x,b.level),.47,b.z+decks[b.level].position.z).project(camera);
-                b.button.style.left=(p.x+1)*50+'%';
-                b.button.style.top=(1-p.y)*50+'%';
-                const scale=height/(.65*(distance-.47));
-                b.button.style.width=scale*(seated?(mobile?.49:.67):(mobile?.72:1.86))+'px';
-                b.button.style.height=scale*(seated?(mobile?.67:.49):(mobile?1.86:.72))+'px';
+                const {x,y}=screenOf(b);
+                b.button.style.left=x+'px';
+                b.button.style.top=y+'px';
             }
         }
         document.body.classList.toggle('mapped',progress===1 && goal===1);
@@ -947,6 +979,8 @@ export function createCoach(canvas, berths) {
             pendingBed=null;
             aisle=aisleGoal=along=route=alongGoal=0;
             if(to===2)original=seat;
+            if(to===1 && goal===0)resetPick();
+            if(to!==1)hovered=null;
             goal=to;
             if(seat)focus=seat;
             if(to===2){
@@ -961,6 +995,9 @@ export function createCoach(canvas, berths) {
                 outsideYaw+=dx;
                 const base=.19+.09*orbit;
                 outsidePitch=T.MathUtils.clamp(outsidePitch+dy,.05-base,1.46-base);
+            }else if(goal===1){
+                pickYaw=T.MathUtils.clamp(pickYaw+dx,-1.5,1.5);
+                pickPitch=T.MathUtils.clamp(pickPitch+dy,-.55,.6);
             }else if(goal===2){
                 aimYaw+=dx;
                 aimPitch=T.MathUtils.clamp(aimPitch+dy,-1.05,1.25);
@@ -974,6 +1011,9 @@ export function createCoach(canvas, berths) {
             }
             if(goal===0){
                 outsidePitch=outsideYaw=0;
+            }else if(goal===1){
+                pickYaw=pickPitch=0;
+                pickZoom=1;
             }else{
                 aimYaw=aimPitch=looking=turn=0;
                 aimZoom=1;
@@ -981,9 +1021,24 @@ export function createCoach(canvas, berths) {
             start();
         },
         zoom(factor){
-            aimZoom=T.MathUtils.clamp(aimZoom*factor,.88,1.85);
+            if(goal===1)pickZoom=T.MathUtils.clamp(pickZoom*factor,.75,2.8);
+            else aimZoom=T.MathUtils.clamp(aimZoom*factor,.88,1.85);
             start();
         },
+        /**
+         * The seat or berth under a point on screen while picking, or null.
+         */
+        pick(x,y){
+            if(goal!==1 || progress!==1)return null;
+            raycaster.setFromCamera(new T.Vector2(x/width*2-1,1-y/height*2),camera);
+            return dressing.hit(raycaster);
+        },
+        hover(place){
+            if(hovered===place)return;
+            hovered=place;
+            render();
+        },
+        screen:screenOf,
         paint(){render()}
     };
 }

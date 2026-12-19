@@ -1,5 +1,6 @@
 import {enableExploration} from './explore.js';
 import {createCoach} from './coach.js';
+import {enableSeatPicking} from './seat-picker.js';
 
 const $ = selector => document.querySelector(selector);
 const selected = new Set();
@@ -14,7 +15,16 @@ function describeBed(berth){
 }
 $('#coach').addEventListener('viewberth',event=>describeBed(event.detail));
 const berths = [];
-let trip, stage=0, coach, places=berths;
+let trip, stage=0, coach, picking, places=berths;
+
+/**
+ * Adds a free place to the booking, or takes a chosen one back out.
+ */
+function toggle(place){
+    if(place.button.disabled)return;
+    if(!selected.delete(place))selected.add(place);
+    update();
+}
 
 for(const level of [1,0]){
     for(let column=0; column<6; column++){
@@ -26,10 +36,7 @@ for(const level of [1,0]){
             button.textContent=label;
             button.setAttribute('aria-label',(level?'ជាន់លើ':'ជាន់ក្រោម')+' កន្លែងលេខ '+number);
             const berth={id,label,level,x:-4.19+column*1.98,z:[-1.03,-.28,1.03][row],button};
-            button.onclick=()=>{
-                if(!selected.delete(berth))selected.add(berth);
-                update();
-            };
+            button.onclick=()=>toggle(berth);
             $('#labels').append(button);
             berths.push(berth);
         }
@@ -73,15 +80,14 @@ function buildSeatmap(vehicle,reserved){
         for(const [column,cell] of row.entries()){
             if(typeof cell==='number' && cell>0){
                 const button=document.createElement('button');
-                const seat={id:cell,label:String(cell),button,row:rowIndex,column};
+                const seat={id:cell,label:String(cell),button,row:rowIndex,column,
+                    rowNumber:vehicle==='van'?rowIndex+1:rowIndex,
+                    position:column===0 || column===columns-1?'window':row[column-1]===0 || row[column+1]===0?'aisle':'middle'};
                 button.type='button';
                 button.append(Object.assign(document.createElement('i'),{textContent:cell}));
                 button.setAttribute('aria-label','កៅអីលេខ '+cell);
                 button.disabled=reserved.includes(cell);
-                button.onclick=()=>{
-                    if(!selected.delete(seat))selected.add(seat);
-                    update();
-                };
+                button.onclick=()=>toggle(seat);
                 seats.push(seat);
                 cells.push(button);
             }else{
@@ -139,6 +145,22 @@ function enableCabin(){
 }
 if(!coach)enableCabin();
 
+/**
+ * What the details card says about a seat or berth while picking.
+ *
+ * @return {{title: string, facts: string[], status: string, state: string}}
+ */
+function describe(place){
+    const facts=place.level===undefined
+        ? [{window:'ជាប់បង្អួច',aisle:'ជាប់ផ្លូវដើរ',middle:'កៅអីកណ្ដាល'}[place.position],'ជួរទី '+place.rowNumber]
+        : [place.level?'ជាន់លើ':'ជាន់ក្រោម',place.z>0?'ជួរគ្រែទោល':'ជួរគ្រែគូ',Math.abs(place.z)>.5?'ជាប់បង្អួច':'ជាប់ផ្លូវដើរ'];
+    const fare=Number(trip?.dataset.fare ?? 0).toLocaleString('en-US')+' ៛';
+    const [status,state]=place.button.disabled ? ['បានកក់រួចហើយ','sold']
+        : selected.has(place) ? ['បានជ្រើសរើស · ចុចម្ដងទៀតដើម្បីដកចេញ','chosen']
+        : ['ទំនេរ · '+fare+' · ចុចដើម្បីជ្រើសរើស','free'];
+    return {title:seatNoun()+' '+place.label,facts,status,state};
+}
+
 function totalFare(){
     return (selected.size*trip.dataset.fare).toLocaleString('en-US')+' ៛';
 }
@@ -173,6 +195,8 @@ function go(to){
     $('#map').hidden=stage!==1;
     $('#seatmap').hidden=sleeper || !!coach;
     $('#labels').hidden=stage!==1 || (!coach && !sleeper);
+    $('#pickNoun').textContent=seatNoun();
+    picking?.clear();
     document.body.dataset.step=stage;
     document.body.dataset.vehicle=trip.dataset.vehicle;
 
@@ -291,6 +315,9 @@ document.querySelectorAll('dialog').forEach(dialog=>{
     dialog.prepend(close);
 });
 $('.notice')?.showModal();
-if(coach)enableExploration({coach,stage:()=>stage});
+if(coach){
+    enableExploration({coach,stage:()=>stage});
+    picking=enableSeatPicking({coach,stage:()=>stage,places:()=>places,toggle,describe});
+}
 const cabin=new URLSearchParams(location.search).get('cabin');
 if(['single','double','bus','van'].includes(cabin))previewRoom(cabin);
