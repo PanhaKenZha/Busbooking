@@ -3,7 +3,9 @@ import {createCoach} from './coach.js';
 import {enableSeatPicking} from './seat-picker.js';
 
 const $ = selector => document.querySelector(selector);
+const element = (tag, properties = {}) => Object.assign(document.createElement(tag), properties);
 const selected = new Set();
+const genderWord = {male: 'ប្រុស', female: 'ស្រី'};
 function describeBed(berth){
     $('#viewingBed').textContent='កំពុងមើល '+berth.label;
     if(previewOnly){
@@ -15,16 +17,26 @@ function describeBed(berth){
 }
 $('#coach').addEventListener('viewberth',event=>describeBed(event.detail));
 const berths = [];
-let trip, stage=0, coach, picking, places=berths;
+let trip, stage=0, coach, picking, places=berths, peeking=false;
 
 /**
- * Adds a free place to the booking, or takes a chosen one back out.
+ * The sleeper's restroom, offered alongside the berths so travellers can
+ * open its door and look inside before they book.
+ */
+const toilet={toilet:true,label:'WC',button:element('button',{type:'button',className:'toilet-chip',textContent:'បន្ទប់ទឹក'})};
+toilet.button.setAttribute('aria-label','បើកមើលបន្ទប់ទឹក');
+
+/**
+ * Adds a free place to the booking, or takes a chosen one back out. The
+ * restroom opens instead.
  */
 function toggle(place){
+    if(place.toilet)return openToilet();
     if(place.button.disabled)return;
     if(!selected.delete(place))selected.add(place);
     update();
 }
+toilet.button.onclick=()=>toggle(toilet);
 
 for(const level of [1,0]){
     for(let column=0; column<6; column++){
@@ -32,15 +44,18 @@ for(const level of [1,0]){
             const number=column*3+(column%2?3-row:row+1);
             const id=number<=16 ? number+level*16 : number+16+level*2;
             const label=number+(level?'U':'L');
-            const button=document.createElement('button');
-            button.textContent=label;
+            const button=element('button',{type:'button',textContent:label});
             button.setAttribute('aria-label',(level?'ជាន់លើ':'ជាន់ក្រោម')+' កន្លែងលេខ '+number);
-            const berth={id,label,level,x:-4.19+column*1.98,z:[-1.03,-.28,1.03][row],button};
+            const berth={id,label,level,column,x:-4.19+column*1.98,z:[-1.03,-.28,1.03][row],button,gender:null};
             button.onclick=()=>toggle(berth);
             $('#labels').append(button);
             berths.push(berth);
         }
     }
+}
+// Berths on the double side share a compartment with the berth beside them.
+for(const berth of berths){
+    berth.neighbours=berth.z>0?[]:berths.filter(other=>other!==berth && other.level===berth.level && other.column===berth.column && other.z<0);
 }
 
 try {
@@ -70,6 +85,12 @@ function floorPlan(vehicle){
     return {columns:5,rows};
 }
 
+/**
+ * Seat buttons for a coach or minivan, with each sold seat disabled and
+ * labelled with its traveller's gender.
+ *
+ * @param {Map<number, ?string>} reserved
+ */
 function buildSeatmap(vehicle,reserved){
     const {columns,rows}=floorPlan(vehicle);
     const map=$('#seatmap');
@@ -79,27 +100,40 @@ function buildSeatmap(vehicle,reserved){
     for(const [rowIndex,row] of rows.entries()){
         for(const [column,cell] of row.entries()){
             if(typeof cell==='number' && cell>0){
-                const button=document.createElement('button');
+                const button=element('button',{type:'button'});
                 const seat={id:cell,label:String(cell),button,row:rowIndex,column,
                     rowNumber:vehicle==='van'?rowIndex+1:rowIndex,
                     position:column===0 || column===columns-1?'window':row[column-1]===0 || row[column+1]===0?'aisle':'middle'};
-                button.type='button';
-                button.append(Object.assign(document.createElement('i'),{textContent:cell}));
+                button.append(element('i',{textContent:cell}));
                 button.setAttribute('aria-label','កៅអីលេខ '+cell);
-                button.disabled=reserved.includes(cell);
+                markSold(seat,reserved);
                 button.onclick=()=>toggle(seat);
                 seats.push(seat);
                 cells.push(button);
             }else{
-                const space=document.createElement('span');
-                space.className=cell||'aisle';
-                space.textContent={driver:'អ្នកបើកបរ',door:'ទ្វារ'}[cell]??'';
-                cells.push(space);
+                cells.push(element('span',{className:cell||'aisle',textContent:{driver:'អ្នកបើកបរ',door:'ទ្វារ'}[cell]??''}));
             }
         }
     }
+    // Seats side by side with no aisle between them are neighbours.
+    for(const seat of seats){
+        seat.neighbours=seats.filter(other=>other.row===seat.row && Math.abs(other.column-seat.column)===1);
+    }
     if(!coach)map.replaceChildren(...cells);
     return seats;
+}
+
+/**
+ * Disables a sold place so it can never be chosen, and records who has it.
+ */
+function markSold(place,reserved){
+    const sold=reserved.has(place.id);
+    place.gender=sold?reserved.get(place.id):null;
+    place.button.disabled=sold;
+    if(place.gender)place.button.dataset.gender=place.gender;
+    else delete place.button.dataset.gender;
+    place.button.setAttribute('aria-label',place.button.getAttribute('aria-label').replace(/ · .*$/,'')
+        +(sold?' · បានកក់'+(place.gender?' ('+genderWord[place.gender]+')':''):''));
 }
 
 /**
@@ -146,23 +180,59 @@ function enableCabin(){
 if(!coach)enableCabin();
 
 /**
- * What the details card says about a seat or berth while picking.
+ * Genders of the travellers already booked next to a place.
+ *
+ * @return {string[]}
+ */
+function neighbourGenders(place){
+    return [...new Set((place.neighbours ?? []).filter(other=>other.button.disabled && other.gender).map(other=>other.gender))];
+}
+
+/**
+ * What the details card says about a seat, berth or the restroom while picking.
  *
  * @return {{title: string, facts: string[], status: string, state: string}}
  */
 function describe(place){
+    if(place.toilet){
+        return {title:'បន្ទប់ទឹក',facts:['ខាងក្រោយ · ជាន់ក្រោម','បង្គន់ · ទឹកលាងដៃ · កញ្ចក់'],status:'ចុចដើម្បីបើកទ្វារមើលខាងក្នុង',state:'free'};
+    }
     const facts=place.level===undefined
         ? [{window:'ជាប់បង្អួច',aisle:'ជាប់ផ្លូវដើរ',middle:'កៅអីកណ្ដាល'}[place.position],'ជួរទី '+place.rowNumber]
         : [place.level?'ជាន់លើ':'ជាន់ក្រោម',place.z>0?'ជួរគ្រែទោល':'ជួរគ្រែគូ',Math.abs(place.z)>.5?'ជាប់បង្អួច':'ជាប់ផ្លូវដើរ'];
     const fare=Number(trip?.dataset.fare ?? 0).toLocaleString('en-US')+' ៛';
-    const [status,state]=place.button.disabled ? ['បានកក់រួចហើយ','sold']
-        : selected.has(place) ? ['បានជ្រើសរើស · ចុចម្ដងទៀតដើម្បីដកចេញ','chosen']
+    if(place.button.disabled){
+        const who=place.gender?'អ្នកដំណើរ'+genderWord[place.gender]:'អ្នកដំណើរម្នាក់';
+        return {title:seatNoun()+' '+place.label,facts:[...facts,'បានកក់ដោយ'+who],status:'មិនអាចជ្រើសរើស ឬកែប្រែបានទេ',state:'sold '+(place.gender ?? '')};
+    }
+    const beside=neighbourGenders(place).map(gender=>'នៅក្បែរអ្នកដំណើរ'+genderWord[gender]);
+    const [status,state]=selected.has(place) ? ['បានជ្រើសរើស · ចុចម្ដងទៀតដើម្បីដកចេញ','chosen']
         : ['ទំនេរ · '+fare+' · ចុចដើម្បីជ្រើសរើស','free'];
-    return {title:seatNoun()+' '+place.label,facts,status,state};
+    return {title:seatNoun()+' '+place.label,facts:[...facts,...beside],status,state};
 }
 
 function totalFare(){
     return (selected.size*trip.dataset.fare).toLocaleString('en-US')+' ៛';
+}
+
+const pickedChips=new Map();
+/**
+ * Picked places as removable chips in the booking dock. A chip stays put
+ * while its place stays chosen, so only a newly chosen place animates in.
+ */
+function renderPicked(){
+    for(const [place,chip] of pickedChips){
+        if(!selected.has(place)){chip.remove();pickedChips.delete(place)}
+    }
+    for(const place of selected){
+        if(pickedChips.has(place))continue;
+        const chip=element('button',{type:'button',className:'pick'});
+        chip.append(element('span',{textContent:seatNoun()+' '+place.label}),element('i',{textContent:'×',ariaHidden:'true'}));
+        chip.setAttribute('aria-label','ដក'+seatNoun()+' '+place.label+' ចេញ');
+        chip.onclick=()=>toggle(place);
+        pickedChips.set(place,chip);
+        $('#picked').append(chip);
+    }
 }
 
 function update(){
@@ -170,11 +240,12 @@ function update(){
         place.button.setAttribute('aria-pressed',selected.has(place));
     }
     $('#summary').textContent=selected.size
-        ? seatNoun()+' '+[...selected].map(place=>place.label).join(', ')
-        : 'ជ្រើសរើស'+seatNoun()+'របស់អ្នក';
+        ? selected.size+' '+seatNoun()+' · '+totalFare()
+        : 'ជ្រើសរើស'+seatNoun()+'របស់អ្នកនៅលើរថយន្ត';
+    renderPicked();
     $('#clear').hidden=stage!==1 || !selected.size;
     $('#next').disabled=!selected.size;
-    $('#next').textContent=(stage===1 && coach?(isSleeper()?'មើលកន្លែងគេង':'មើលពីកៅអី'):'បន្ត')+' · '+totalFare();
+    $('#next').textContent=stage===1 && coach?(isSleeper()?'មើលកន្លែងគេង':'មើលពីកៅអី'):'បន្តទៅបង់ប្រាក់';
     coach?.paint();
 }
 
@@ -189,6 +260,7 @@ $('#previewCabin').onclick=()=>{
 
 function go(to){
     const sleeper=isSleeper();
+    if(peeking)closeToilet();
     stage=to;
     $('#departures').hidden=stage!==0;
     $('#back').hidden=$('#bar').hidden=stage===0;
@@ -217,21 +289,21 @@ function setVehicle(type,seats){
         item.setAttribute('aria-pressed',item.dataset.model===type);
     }
     if(!coach)return;
-    $('#labels').replaceChildren(...seats.map(place=>place.button));
-    coach.vehicle(type,seats);
+    $('#labels').replaceChildren(...seats.map(place=>place.button),...(type==='sleeper'?[toilet.button]:[]));
+    coach.vehicle(type,seats,type==='sleeper'?toilet:null);
 }
 document.querySelectorAll('[data-model]').forEach(item=>item.onclick=()=>{
     const type=item.dataset.model;
-    setVehicle(type,type==='sleeper'?berths:buildSeatmap(type,[]));
+    setVehicle(type,type==='sleeper'?berths:buildSeatmap(type,new Map()));
 });
 $('#labels').hidden=true;
 document.querySelectorAll('.trip').forEach(card=>card.onclick=()=>{
     trip=card;
-    const reserved=JSON.parse(card.dataset.reserved).map(Number);
+    const reserved=new Map(Object.entries(JSON.parse(card.dataset.reserved)).map(([seat,gender])=>[Number(seat),gender]));
     selected.clear();
     if(isSleeper()){
         places=berths;
-        for(const b of berths)b.button.disabled=reserved.includes(b.id);
+        for(const berth of berths)markSold(berth,reserved);
     }else{
         places=buildSeatmap(card.dataset.vehicle,reserved);
     }
@@ -240,6 +312,24 @@ document.querySelectorAll('.trip').forEach(card=>card.onclick=()=>{
     go(1);
 });
 $('#clear').onclick=()=>{selected.clear();update()};
+
+/**
+ * Swings the restroom door open and moves the camera in to look around.
+ */
+function openToilet(){
+    if(!coach || stage!==1)return;
+    peeking=true;
+    picking?.clear();
+    document.body.classList.add('peeking');
+    coach.peek(true);
+}
+function closeToilet(){
+    peeking=false;
+    document.body.classList.remove('peeking');
+    coach?.peek(false);
+}
+$('#leaveToilet').onclick=closeToilet;
+
 function previewRoom(kind){
     if(!coach)return;
     previewOnly=true;
@@ -252,7 +342,7 @@ function previewRoom(kind){
     $('#demoRooms').hidden=false;
     document.body.dataset.step=2;
     const type=['bus','van'].includes(kind)?kind:'sleeper';
-    const seats=type==='sleeper'?berths:buildSeatmap(type,[]);
+    const seats=type==='sleeper'?berths:buildSeatmap(type,new Map());
     const place=type==='sleeper'?seats.find(b=>b.level===1 && b.x>5 && (kind==='single'?b.z>0:b.z<0))
         :seats.find(b=>b.id===(type==='bus'?26:10));
     $('#demoRooms a').href='/?vehicle='+type+'#results';
@@ -266,6 +356,7 @@ document.querySelectorAll('[data-room]').forEach(button=>{
     button.onclick=()=>previewRoom(button.dataset.room);
 });
 $('#back').onclick=()=>{
+    if(peeking)return closeToilet();
     if(!previewOnly)return go(stage-1);
     previewOnly=false;
     stage=0;
@@ -286,30 +377,40 @@ $('#swap').onclick=()=>{
 };
 $('#sort')?.addEventListener('change',event=>event.target.form.submit());
 
+/**
+ * Warns, without blocking, when a chosen place shares a row or compartment
+ * with a traveller of the other gender.
+ */
+function checkNeighbours(){
+    const gender=$('#checkout [name=gender]:checked')?.value;
+    const notes=gender ? [...selected].flatMap(place=>neighbourGenders(place)
+        .filter(other=>other!==gender)
+        .map(other=>seatNoun()+' '+place.label+' នៅក្បែរអ្នកដំណើរ'+genderWord[other]+'។')) : [];
+    $('#neighbourNote').hidden=!notes.length;
+    $('#neighbourText').textContent=notes.join(' ');
+}
+document.querySelectorAll('#checkout [name=gender]').forEach(input=>input.addEventListener('change',checkNeighbours));
+$('#changeSeats').onclick=()=>{
+    $('#checkout').close();
+    go(1);
+};
+
 $('#next').onclick=()=>{
     if(stage===1 && (coach || isSleeper()))return go(2);
     $('#checkout form').action='/book/'+encodeURIComponent(trip.dataset.code);
-    $('#fields').replaceChildren(...[...selected].map(place=>Object.assign(document.createElement('input'),{
-        type:'hidden',name:'seats[]',value:place.id
-    })));
-    const rows=[
-        ['ខ្សែផ្លូវ',trip.dataset.route],
-        ['ម៉ោងចេញ',trip.dataset.when],
-        ['រថយន្ត',trip.dataset.vehicleLabel+' · '+trip.dataset.code],
-        [seatNoun(),[...selected].map(place=>place.label).join(', ')],
-        ['សរុប',totalFare()],
-    ];
-    $('#details').replaceChildren(...rows.flatMap(([term,value])=>[
-        Object.assign(document.createElement('dt'),{textContent:term}),
-        Object.assign(document.createElement('dd'),{textContent:value}),
-    ]));
+    $('#fields').replaceChildren(...[...selected].map(place=>element('input',{type:'hidden',name:'seats[]',value:place.id})));
+    $('#tripRoute').textContent=trip.dataset.route;
+    $('#tripWhen').textContent=trip.dataset.when+' · '+trip.dataset.vehicleLabel;
+    $('#tripSeats').replaceChildren(...[...selected].map(place=>element('span',{textContent:seatNoun()+' '+place.label})));
+    $('#tripTotal').textContent=totalFare();
+    $('#tripCode').textContent=trip.dataset.code;
+    checkNeighbours();
     $('#checkout').showModal();
+    document.body.classList.add('paying');
 };
+$('#checkout').addEventListener('close',()=>document.body.classList.remove('paying'));
 document.querySelectorAll('dialog').forEach(dialog=>{
-    const close=document.createElement('button');
-    close.className='close';
-    close.type='button';
-    close.textContent='×';
+    const close=element('button',{type:'button',className:'close',textContent:'×'});
     close.setAttribute('aria-label','បិទ');
     close.onclick=()=>dialog.close();
     dialog.prepend(close);
@@ -317,7 +418,7 @@ document.querySelectorAll('dialog').forEach(dialog=>{
 $('.notice')?.showModal();
 if(coach){
     enableExploration({coach,stage:()=>stage});
-    picking=enableSeatPicking({coach,stage:()=>stage,places:()=>places,toggle,describe});
+    picking=enableSeatPicking({coach,stage:()=>peeking?-1:stage,places:()=>isSleeper()?[...places,toilet]:places,toggle,describe});
 }
 const cabin=new URLSearchParams(location.search).get('cabin');
 if(['single','double','bus','van'].includes(cabin))previewRoom(cabin);

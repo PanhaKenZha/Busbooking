@@ -5,6 +5,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NhaTrip · កក់សំបុត្ររថយន្តក្រុង និងមីនីវ៉ាន់ទូទាំងកម្ពុជា</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/booking.css">
 <script type="importmap">{"imports":{"three":"/three/three.module.min.js"}}</script>
 <script type="module" src="/booking.js"></script>
@@ -36,6 +39,12 @@
         <a href="#fleet">ប្រភេទរថយន្ត</a>
         <a href="#help">ជំនួយ</a>
     </nav>
+    <ol class="steps" aria-label="ដំណាក់កាលកក់">
+        <li><i>1</i><span>ជើងរថយន្ត</span></li>
+        <li><i>2</i><span>ជ្រើសកន្លែង</span></li>
+        <li><i>3</i><span>មើលកន្លែង</span></li>
+        <li><i>4</i><span>ព័ត៌មាន</span></li>
+    </ol>
     <button id="back" hidden>ត្រឡប់ក្រោយ</button>
 </header>
 
@@ -227,7 +236,12 @@
 </section>
 
 <section id="map" hidden>
-    <div class="legend"><span>ទំនេរ</span><span>បានជ្រើសរើស</span><span>បានកក់</span></div>
+    <div class="legend">
+        <span class="free">ទំនេរ</span>
+        <span class="chosen">បានជ្រើសរើស</span>
+        <span class="male">ប្រុសបានកក់</span>
+        <span class="female">ស្រីបានកក់</span>
+    </div>
     <p id="pickHint">អូសដើម្បីបង្វិល · រំកិល ឬច្បិចដើម្បីពង្រីក · ចុចលើ<span id="pickNoun">កៅអី</span>ដើម្បីជ្រើសរើស</p>
     <div class="cabin">
         <div id="seatmap" aria-label="ផែនទីកៅអី"></div>
@@ -235,41 +249,74 @@
 </section>
 
 <div id="bar" hidden>
-    <div><b id="route"></b><span id="summary" aria-live="polite"></span></div>
-    <button id="clear" hidden>សម្អាត</button>
-    <button id="next" class="primary"></button>
+    <div class="trip-line"><b id="route"></b><span id="summary" aria-live="polite"></span></div>
+    <div id="picked" aria-label="កន្លែងដែលបានជ្រើសរើស"></div>
+    <div class="actions">
+        <button id="clear" type="button" hidden>សម្អាត</button>
+        <button id="next" type="button" class="primary"></button>
+    </div>
+</div>
+<div id="peekBar" role="status">
+    <span><b>បន្ទប់ទឹក</b> · ទ្វាររអិល បង្គន់ ទឹកលាងដៃ និងកញ្ចក់</span>
+    <button id="leaveToilet" type="button" class="primary">ត្រឡប់ទៅជ្រើសកន្លែង</button>
 </div>
 </main>
 
-<dialog id="checkout">
+<dialog id="checkout" aria-labelledby="checkoutTitle">
     <form method="post">
         @csrf
         <input type="hidden" name="day" value="{{ $day }}">
         <div id="fields"></div>
-        <h2>ព័ត៌មានអ្នកដំណើរ</h2>
-        <dl id="details"></dl>
-        <label>ឈ្មោះអ្នកដំណើរ<input name="passenger" required maxlength="100" autocomplete="name" value="{{ old('passenger') }}"></label>
-        <label>លេខទូរស័ព្ទ<input type="tel" name="phone" required pattern="\+?[0-9 ()\-]{8,20}" autocomplete="tel" placeholder="012 345 678" value="{{ old('phone') }}"></label>
-        <label>អ៊ីមែល<input type="email" name="email" required maxlength="254" autocomplete="email" value="{{ old('email') }}"></label>
-        <p class="note">បង់ប្រាក់នៅពេលឡើងរថយន្ត · មកដល់មុនម៉ោងចេញ ៣០ នាទី</p>
-        <button class="primary">បញ្ជាក់ការកក់</button>
+        <header class="trip-card">
+            <small>ការកក់របស់អ្នក</small>
+            <h2 id="tripRoute"></h2>
+            <p id="tripWhen"></p>
+            <div id="tripSeats" class="seat-tags"></div>
+            <div class="sum"><span>សរុប · បង់ពេលឡើងរថយន្ត</span><b id="tripTotal"></b></div>
+            <code id="tripCode"></code>
+        </header>
+        <div class="form-body">
+            <h3 id="checkoutTitle">ព័ត៌មានអ្នកដំណើរ</h3>
+            <label>ឈ្មោះអ្នកដំណើរ<input name="passenger" required maxlength="100" autocomplete="name" placeholder="ឈ្មោះពេញ" value="{{ old('passenger') }}"></label>
+            <fieldset class="gender">
+                <legend>ភេទ <small>ជួយអ្នកដំណើរផ្សេងទៀតជ្រើសកន្លែងក្បែរគ្នា</small></legend>
+                <label><input type="radio" name="gender" value="male" required @checked(old('gender') === 'male')><span><i class="male"></i>ប្រុស</span></label>
+                <label><input type="radio" name="gender" value="female" @checked(old('gender') === 'female')><span><i class="female"></i>ស្រី</span></label>
+            </fieldset>
+            <p id="neighbourNote" class="warning" role="status" hidden>
+                <span id="neighbourText"></span>
+                <button type="button" id="changeSeats" class="link">ប្ដូរកន្លែង</button>
+            </p>
+            <div class="pair">
+                <label>លេខទូរស័ព្ទ<input type="tel" name="phone" required pattern="\+?[0-9 ()\-]{8,20}" autocomplete="tel" placeholder="012 345 678" value="{{ old('phone') }}"></label>
+                <label>អ៊ីមែល<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" value="{{ old('email') }}"></label>
+            </div>
+            <p class="note">បង់ប្រាក់នៅពេលឡើងរថយន្ត · មកដល់មុនម៉ោងចេញ ៣០ នាទី</p>
+            <button class="primary">បញ្ជាក់ការកក់</button>
+        </div>
     </form>
 </dialog>
 
 @if($ticket = session('ticket'))
-<dialog class="notice ticket">
+<dialog class="notice ticket" aria-labelledby="ticketTitle">
     <header>
         <span class="brand"><i>N</i> NhaTrip</span>
         <b>សំបុត្រអេឡិចត្រូនិច</b>
+        <em>បានបញ្ជាក់</em>
     </header>
-    <h2>{{ $ticket['from'] }} → {{ $ticket['to'] }}</h2>
+    <div class="pass-route">
+        <div><small>ចេញ</small><b>{{ $ticket['departs'] }}</b><span>{{ $ticket['from'] }}</span></div>
+        <i aria-hidden="true"></i>
+        <div><small>មកដល់ប្រហែល</small><b>{{ explode(' · ', $ticket['arrives'])[0] }}</b><span>{{ $ticket['to'] }}</span></div>
+    </div>
+    <h2 id="ticketTitle">{{ $ticket['from'] }} → {{ $ticket['to'] }}</h2>
     <dl>
         <dt>ថ្ងៃចេញដំណើរ</dt><dd>{{ \Carbon\CarbonImmutable::parse($ticket['day'])->format('d/m/Y') }} · {{ $ticket['departs'] }}</dd>
         <dt>មកដល់ប្រហែល</dt><dd>{{ $ticket['arrives'] }}</dd>
         <dt>កន្លែងឡើង</dt><dd>{{ $ticket['pickup'] }}</dd>
         <dt>កន្លែងចុះ</dt><dd>{{ $ticket['dropoff'] }}</dd>
         <dt>រថយន្ត</dt><dd>{{ $ticket['vehicle'] }} · {{ $ticket['code'] }}</dd>
-        <dt>អ្នកដំណើរ</dt><dd>{{ $ticket['passenger'] }} · {{ $ticket['phone'] }}</dd>
+        <dt>អ្នកដំណើរ</dt><dd>{{ $ticket['passenger'] }} · {{ $ticket['gender'] }} · {{ $ticket['phone'] }}</dd>
     </dl>
     <ul class="stubs">
         @foreach($ticket['rows'] as $row)
