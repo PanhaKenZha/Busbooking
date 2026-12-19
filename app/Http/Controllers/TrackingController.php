@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Trip;
+use App\Place;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Collection;
 
@@ -27,6 +28,7 @@ class TrackingController extends Controller
                     'label' => $trip->vehicle->label(),
                     'from' => $trip->origin,
                     'to' => $trip->destination,
+                    'route' => Place::route($trip->origin, $trip->destination),
                     'departs' => $trip->time(),
                     'arrives' => $trip->arrivalOn($day)->format('H:i'),
                     'progress' => round($trip->departureOn($day)->diffInMinutes($now) / $trip->duration_minutes, 4),
@@ -37,7 +39,7 @@ class TrackingController extends Controller
         return response()->json([
             'updated' => $now->format('H:i'),
             'cities' => collect(config('nhatrip.coordinates'))
-                ->map(fn (array $point, string $city): array => ['name' => $city, 'english' => config('nhatrip.cities')[$city][0], 'at' => $point])
+                ->map(fn (array $point, string $city): array => ['key' => $city, 'name' => Place::name($city), 'other' => Place::otherName($city), 'at' => $point])
                 ->values(),
             'vehicles' => $vehicles,
         ]);

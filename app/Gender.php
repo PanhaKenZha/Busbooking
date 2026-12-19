@@ -13,9 +13,9 @@ enum Gender: string
 
     public function label(): string
     {
-        return match ($this) {
+        return __(match ($this) {
             self::Male => 'ប្រុស',
             self::Female => 'ស្រី',
-        };
+        });
     }
 }

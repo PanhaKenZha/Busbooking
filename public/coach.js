@@ -5,6 +5,7 @@ import {RoundedBoxGeometry} from './three/examples/jsm/geometries/RoundedBoxGeom
 import {createScenery} from './scenery.js';
 import {seatedVehicle} from './seated.js';
 import {seatDressing} from './seat-dressing.js';
+import {t} from './i18n.js';
 
 export function createCoach(canvas, berths) {
     const renderer = new T.WebGLRenderer({canvas, antialias:true, alpha:true});
@@ -87,8 +88,18 @@ export function createCoach(canvas, berths) {
         const surface=document.createElement('canvas');
         surface.width=768; surface.height=128;
         const ctx=surface.getContext('2d');
-        ctx.fillStyle=color;ctx.font=word.startsWith('ជ')?'bold 64px Khmer UI, sans-serif':font;
-        ctx.textAlign='center';ctx.fillText(word,384,word.startsWith('ជ')?80:102);
+        const deck=word.startsWith('ជ');
+        ctx.fillStyle=color;ctx.font=deck?'bold 64px Khmer UI, sans-serif':font;
+        ctx.textAlign='center';
+        // Longer translations shrink to fit the sign rather than run off it.
+        const fit=Math.min(1,744/ctx.measureText(word).width);
+        if(fit<1){
+            ctx.font=ctx.font.replace(/(\d+(\.\d+)?)px/,(size,pixels)=>pixels*fit+'px');
+            ctx.textBaseline='middle';
+            ctx.fillText(word,384,deck?56:64);
+        }else{
+            ctx.fillText(word,384,deck?80:102);
+        }
         const map=new T.CanvasTexture(surface);
         map.colorSpace=T.SRGBColorSpace;
         decals.set(key,new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
@@ -400,9 +411,9 @@ export function createCoach(canvas, berths) {
         // Wayfinding from the aisle: a lit blade sign over the door, an arrow
         // on the floor, a doormat and a glowing threshold strip.
         box(g,ink,6.62,2.28,.36,.05,.22,.54,.03);
-        text(g,'បន្ទប់ទឹក',6.592,2.29,.36,.46,.15,-Math.PI/2);
+        text(g,t('បន្ទប់ទឹក'),6.592,2.29,.36,.46,.15,-Math.PI/2);
         box(g,glow,6.6,2.165,.36,.01,.012,.48);
-        text(g,'បន្ទប់ទឹក →',5.72,.131,.36,1,.22,0,-Math.PI/2);
+        text(g,t('បន្ទប់ទឹក →'),5.72,.131,.36,1,.22,0,-Math.PI/2);
         box(g,0x2a2f45,6.45,.13,.36,.4,.012,.5,.004);
         box(g,gold,6.45,.137,.36,.36,.002,.46);
         box(g,glow,6.7,.137,.36,.03,.008,.52);
@@ -490,7 +501,7 @@ export function createCoach(canvas, berths) {
         }
         // Destination sign, overhead screen, sun visor and mirror.
         box(top,ink,-6.7,2.43,0,.14,.2,1.5,.03);
-        text(top,'NhaTrip · ភ្នំពេញ',-6.62,2.43,0,1.4,.15,Math.PI/2,0,'bold 100px Arial');
+        text(top,'NhaTrip · '+t('ភ្នំពេញ'),-6.62,2.43,0,1.4,.15,Math.PI/2,0,'bold 100px Arial');
         box(top,ink,-6.45,2.2,.4,.3,.3,.62,.03);
         box(top,glass,-6.3,2.2,.4,.012,.24,.54);
         box(top,0x2b3048,-6.6,2.05,-.74,.34,.03,.62,.012);
@@ -572,15 +583,15 @@ export function createCoach(canvas, berths) {
                 c.fillStyle=depth;c.fillRect(0,0,w,h);
             })}),-6.02,.03,0);
             well.rotation.x=-Math.PI/2;
-            const below=text(g,'↓ កន្លែងអ្នកបើកបរ',-6.02,.05,.36,1.45,.24,0,-Math.PI/2);
+            const below=text(g,t('↓ កន្លែងអ្នកបើកបរ'),-6.02,.05,.36,1.45,.24,0,-Math.PI/2);
             cabWell.push(well,below);
             // The restroom is downstairs: say so where the upper aisle ends.
             const end=box(g,wallCream,6.76,.66,0,.05,1.3,2.84);
-            const notice=text(g,'បន្ទប់ទឹកនៅជាន់ក្រោម ↓',6.73,.86,.36,.54,.11,-Math.PI/2);
+            const notice=text(g,t('បន្ទប់ទឹកនៅជាន់ក្រោម ↓'),6.73,.86,.36,.54,.11,-Math.PI/2);
             cabWell.push(end,notice);
-            floorLabels.push(text(g,'បន្ទប់ទឹក ↓ ជាន់ក្រោម',5.72,.122,.36,1.05,.2,0,-Math.PI/2));
+            floorLabels.push(text(g,t('បន្ទប់ទឹក ↓ ជាន់ក្រោម'),5.72,.122,.36,1.05,.2,0,-Math.PI/2));
         }
-        floorLabels.push(text(g,level?'ជាន់លើ':'ជាន់ក្រោម',.7,.14,.36,3.9,.49,0,-Math.PI/2));
+        floorLabels.push(text(g,t(level?'ជាន់លើ':'ជាន់ក្រោម'),.7,.14,.36,3.9,.49,0,-Math.PI/2));
         return g;
     });
     // Diamond-quilted leather: each diamond puffs up and darkens into its seams.
@@ -728,7 +739,7 @@ export function createCoach(canvas, berths) {
         direction=level?-1:1;
         along=front+Math.max(-route,route-cockpitLength,0);
         const location=level?'ជាន់លើ':route<cockpitLength?'កន្លែងអ្នកបើកបរ':along>5.6?'បន្ទប់ទឹក':'ជាន់ក្រោម';
-        const hint=location+' · រំកិលទៅមុខ ឬថយក្រោយ';
+        const hint=t(location)+' · '+t('រំកិលទៅមុខ ឬថយក្រោយ');
         if(guide.textContent!==hint)guide.textContent=hint;
     }
     const deckY=(y,level)=>decks[level].position.y+y*decks[level].scale.y;
@@ -775,7 +786,7 @@ export function createCoach(canvas, berths) {
                 marker.type='button';
                 marker.className='bed-spot';
                 marker.textContent=b.label;
-                marker.setAttribute('aria-label',(seated?'មើលកៅអី ':'មើលគ្រែ ')+b.label);
+                marker.setAttribute('aria-label',t(seated?'មើលកៅអី :seat':'មើលគ្រែ :seat',{seat:b.label}));
                 marker.onclick=()=>visit(b);
                 document.querySelector('#walkStops').append(marker);
                 markers.set(b,marker);

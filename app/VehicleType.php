@@ -22,11 +22,11 @@ enum VehicleType: string
 
     public function label(): string
     {
-        return match ($this) {
+        return __(match ($this) {
             self::Sleeper => 'រថយន្តក្រុងគ្រែគេង',
             self::Bus => 'រថយន្តក្រុងកៅអី',
             self::Van => 'ឡានមីនីវ៉ាន់',
-        };
+        });
     }
 
     /**
@@ -34,7 +34,7 @@ enum VehicleType: string
      */
     public function seatNoun(): string
     {
-        return $this === self::Sleeper ? 'គ្រែ' : 'កៅអី';
+        return __($this === self::Sleeper ? 'គ្រែ' : 'កៅអី');
     }
 
     /**
@@ -42,11 +42,11 @@ enum VehicleType: string
      */
     public function amenities(): array
     {
-        return match ($this) {
+        return array_map(fn (string $amenity): string => __($amenity), match ($this) {
             self::Sleeper => ['ម៉ាស៊ីនត្រជាក់', 'Wi-Fi', 'USB', 'ភួយ និងខ្នើយ', 'ទឹកសុទ្ធ', 'បង្គន់'],
             self::Bus => ['ម៉ាស៊ីនត្រជាក់', 'Wi-Fi', 'USB', 'ទឹកសុទ្ធ', 'នំ'],
             self::Van => ['ម៉ាស៊ីនត្រជាក់', 'USB', 'ទឹកសុទ្ធ'],
-        };
+        });
     }
 
     /**

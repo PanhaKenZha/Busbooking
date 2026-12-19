@@ -88,7 +88,7 @@ class Trip extends Model
         $hours = intdiv($this->duration_minutes, 60);
         $minutes = $this->duration_minutes % 60;
 
-        return trim(($hours ? $hours.'ម៉ោង ' : '').($minutes ? $minutes.'នាទី' : ''));
+        return trim(($hours ? __(':hoursម៉ោង', ['hours' => $hours]).' ' : '').($minutes ? __(':minutesនាទី', ['minutes' => $minutes]) : ''));
     }
 
     public function period(): string

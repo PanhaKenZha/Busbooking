@@ -4,6 +4,8 @@
  * journey it is. Positions are estimates from the timetable, not GPS, and
  * refresh every minute. The map only loads once it scrolls into view.
  */
+import {t} from './i18n.js';
+
 const section=document.querySelector('#live');
 const list=document.querySelector('#liveList');
 const kinds={sleeper:'#213d84',bus:'#3b5bdb',van:'#ff8a3d'};
@@ -12,7 +14,7 @@ let map, roads, cityLayer=null;
 const markers=new Map();
 
 const escape=text=>String(text).replace(/[&<>"']/g,character=>`&#${character.charCodeAt(0)};`);
-const duration=minutes=>[Math.floor(minutes/60)&&Math.floor(minutes/60)+'ម៉ោង',minutes%60&&minutes%60+'នាទី'].filter(Boolean).join(' ')||'ជិតដល់';
+const duration=minutes=>[Math.floor(minutes/60)&&t(':hoursម៉ោង',{hours:Math.floor(minutes/60)}),minutes%60&&t(':minutesនាទី',{minutes:minutes%60})].filter(Boolean).join(' ')||t('ជិតដល់');
 
 if(section && window.L){
     const observer=new IntersectionObserver(entries=>{
@@ -79,9 +81,9 @@ function pin(vehicle,heading){
 
 function card(vehicle){
     return `<div class="live-pop"><b>${escape(vehicle.label)}</b> <code>${escape(vehicle.code)}</code>
-        <p>${escape(vehicle.from)} → ${escape(vehicle.to)}</p>
+        <p>${escape(vehicle.route)}</p>
         <i class="track"><i style="width:${Math.round(vehicle.progress*100)}%"></i></i>
-        <small>ចេញ ${escape(vehicle.departs)} · មកដល់ប្រហែល ${escape(vehicle.arrives)} · នៅសល់ ${duration(vehicle.minutesLeft)}</small></div>`;
+        <small>${escape(t('ចេញ :departs · មកដល់ប្រហែល :arrives · នៅសល់ :left',{departs:vehicle.departs,arrives:vehicle.arrives,left:duration(vehicle.minutesLeft)}))}</small></div>`;
 }
 
 async function refresh(){
@@ -94,7 +96,7 @@ async function refresh(){
     document.querySelector('#liveUpdated').textContent='· '+data.updated;
     if(!cityLayer){
         cityLayer=L.layerGroup(data.cities.map(city=>L.circleMarker(city.at,{radius:5,color:'#fff',weight:2,fillColor:'#0f1a2e',fillOpacity:1})
-            .bindTooltip(`${escape(city.name)} <small>${escape(city.english)}</small>`,{permanent:true,direction:'right',className:'city-label',offset:[6,0]}))).addTo(map);
+            .bindTooltip(`${escape(city.name)} <small>${escape(city.other)}</small>`,{permanent:true,direction:'right',className:'city-label',offset:[6,0]}))).addTo(map);
     }
     const seen=new Set();
     const rows=[];
@@ -122,8 +124,8 @@ async function refresh(){
         button.type='button';
         button.style.setProperty('--tone',kinds[vehicle.vehicle]);
         button.innerHTML=`<span class="badge">${busIcon}</span>
-            <span class="route"><b>${escape(vehicle.from)} → ${escape(vehicle.to)}</b>
-            <small>${escape(vehicle.label)} · ${escape(vehicle.code)} · មកដល់ ${escape(vehicle.arrives)}</small>
+            <span class="route"><b>${escape(vehicle.route)}</b>
+            <small>${escape(vehicle.label)} · ${escape(vehicle.code)} · ${escape(t('មកដល់ :time',{time:vehicle.arrives}))}</small>
             <i class="track"><i style="width:${Math.round(vehicle.progress*100)}%"></i></i></span>
             <em>${duration(vehicle.minutesLeft)}</em>`;
         button.onclick=()=>{
@@ -137,7 +139,7 @@ async function refresh(){
     if(!rows.length){
         const empty=document.createElement('li');
         empty.className='live-empty';
-        empty.textContent='មិនមានរថយន្តកំពុងធ្វើដំណើរនៅពេលនេះទេ';
+        empty.textContent=t('មិនមានរថយន្តកំពុងធ្វើដំណើរនៅពេលនេះទេ');
         list.append(empty);
     }
 }

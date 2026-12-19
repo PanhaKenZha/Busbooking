@@ -1,13 +1,14 @@
 import {enableExploration} from './explore.js';
 import {createCoach} from './coach.js';
 import {enableSeatPicking} from './seat-picker.js';
+import {t} from './i18n.js';
 
 const $ = selector => document.querySelector(selector);
 const element = (tag, properties = {}) => Object.assign(document.createElement(tag), properties);
 const selected = new Set();
 const genderWord = {male: 'ប្រុស', female: 'ស្រី'};
 function describeBed(berth){
-    $('#viewingBed').textContent='កំពុងមើល '+berth.label;
+    $('#viewingBed').textContent=t('កំពុងមើល :seat',{seat:berth.label});
     if(previewOnly){
         const kind=berth.level===undefined?document.body.dataset.vehicle:berth.z>0?'single':'double';
         for(const button of document.querySelectorAll('[data-room]')){
@@ -23,8 +24,8 @@ let trip, stage=0, coach, picking, places=berths, peeking=false;
  * The sleeper's restroom, offered alongside the berths so travellers can
  * open its door and look inside before they book.
  */
-const toilet={toilet:true,label:'WC',button:element('button',{type:'button',className:'toilet-chip',textContent:'បន្ទប់ទឹក'})};
-toilet.button.setAttribute('aria-label','បើកមើលបន្ទប់ទឹក');
+const toilet={toilet:true,label:'WC',button:element('button',{type:'button',className:'toilet-chip',textContent:t('បន្ទប់ទឹក')})};
+toilet.button.setAttribute('aria-label',t('បើកមើលបន្ទប់ទឹក'));
 
 /**
  * Adds a free place to the booking, or takes a chosen one back out. The
@@ -45,7 +46,7 @@ for(const level of [1,0]){
             const id=number<=16 ? number+level*16 : number+16+level*2;
             const label=number+(level?'U':'L');
             const button=element('button',{type:'button',textContent:label});
-            button.setAttribute('aria-label',(level?'ជាន់លើ':'ជាន់ក្រោម')+' កន្លែងលេខ '+number);
+            button.setAttribute('aria-label',t(level?'ជាន់លើ កន្លែងលេខ :number':'ជាន់ក្រោម កន្លែងលេខ :number',{number}));
             const berth={id,label,level,column,x:-4.19+column*1.98,z:[-1.03,-.28,1.03][row],button,gender:null};
             button.onclick=()=>toggle(berth);
             $('#labels').append(button);
@@ -66,7 +67,8 @@ try {
 }
 
 const isSleeper=()=>trip?.dataset.vehicle==='sleeper';
-const seatNoun=()=>isSleeper()?'គ្រែ':'កៅអី';
+const seatNoun=()=>t(isSleeper()?'គ្រែ':'កៅអី');
+const placeName=place=>t(':Noun :seat',{noun:seatNoun(),seat:place.label});
 
 /**
  * Floor plans for the seated vehicles, front to back. Numbers are seats,
@@ -105,13 +107,13 @@ function buildSeatmap(vehicle,reserved){
                     rowNumber:vehicle==='van'?rowIndex+1:rowIndex,
                     position:column===0 || column===columns-1?'window':row[column-1]===0 || row[column+1]===0?'aisle':'middle'};
                 button.append(element('i',{textContent:cell}));
-                button.setAttribute('aria-label','កៅអីលេខ '+cell);
+                button.setAttribute('aria-label',t('កៅអីលេខ :number',{number:cell}));
                 markSold(seat,reserved);
                 button.onclick=()=>toggle(seat);
                 seats.push(seat);
                 cells.push(button);
             }else{
-                cells.push(element('span',{className:cell||'aisle',textContent:{driver:'អ្នកបើកបរ',door:'ទ្វារ'}[cell]??''}));
+                cells.push(element('span',{className:cell||'aisle',textContent:{driver:t('អ្នកបើកបរ'),door:t('ទ្វារ')}[cell]??''}));
             }
         }
     }
@@ -133,7 +135,7 @@ function markSold(place,reserved){
     if(place.gender)place.button.dataset.gender=place.gender;
     else delete place.button.dataset.gender;
     place.button.setAttribute('aria-label',place.button.getAttribute('aria-label').replace(/ · .*$/,'')
-        +(sold?' · បានកក់'+(place.gender?' ('+genderWord[place.gender]+')':''):''));
+        +(sold?' · '+t('បានកក់')+(place.gender?' ('+t(genderWord[place.gender])+')':''):''));
 }
 
 /**
@@ -195,21 +197,21 @@ function neighbourGenders(place){
  */
 function describe(place){
     if(place.toilet){
-        return {title:'បន្ទប់ទឹក',facts:['ខាងក្រោយបង្អស់ · ក្រោយគ្រែ 16–18 · ជាន់ក្រោម','បង្គន់ · ទឹកលាងដៃ · កញ្ចក់'],status:'ចុចដើម្បីបើកទ្វារមើលខាងក្នុង',state:'free'};
+        return {title:t('បន្ទប់ទឹក'),facts:[t('ខាងក្រោយបង្អស់ · ក្រោយគ្រែ 16–18 · ជាន់ក្រោម'),t('បង្គន់ · ទឹកលាងដៃ · កញ្ចក់')],status:t('ចុចដើម្បីបើកទ្វារមើលខាងក្នុង'),state:'free'};
     }
     const facts=place.level===undefined
-        ? [{window:'ជាប់បង្អួច',aisle:'ជាប់ផ្លូវដើរ',middle:'កៅអីកណ្ដាល'}[place.position],'ជួរទី '+place.rowNumber]
+        ? [t({window:'ជាប់បង្អួច',aisle:'ជាប់ផ្លូវដើរ',middle:'កៅអីកណ្ដាល'}[place.position]),t('ជួរទី :row',{row:place.rowNumber})]
         : [place.level?'ជាន់លើ':'ជាន់ក្រោម',place.z>0?'ជួរគ្រែទោល':'ជួរគ្រែគូ',Math.abs(place.z)>.5?'ជាប់បង្អួច':'ជាប់ផ្លូវដើរ',
-            ...(place.column===lastColumn?['ជាប់បន្ទប់ទឹក']:[])];
+            ...(place.column===lastColumn?['ជាប់បន្ទប់ទឹក']:[])].map(fact=>t(fact));
     const fare=Number(trip?.dataset.fare ?? 0).toLocaleString('en-US')+' ៛';
     if(place.button.disabled){
-        const who=place.gender?'អ្នកដំណើរ'+genderWord[place.gender]:'អ្នកដំណើរម្នាក់';
-        return {title:seatNoun()+' '+place.label,facts:[...facts,'បានកក់ដោយ'+who],status:'មិនអាចជ្រើសរើស ឬកែប្រែបានទេ',state:'sold '+(place.gender ?? '')};
+        const who=t(place.gender?'បានកក់ដោយអ្នកដំណើរ'+genderWord[place.gender]:'បានកក់ដោយអ្នកដំណើរម្នាក់');
+        return {title:placeName(place),facts:[...facts,who],status:t('មិនអាចជ្រើសរើស ឬកែប្រែបានទេ'),state:'sold '+(place.gender ?? '')};
     }
-    const beside=neighbourGenders(place).map(gender=>'នៅក្បែរអ្នកដំណើរ'+genderWord[gender]);
-    const [status,state]=selected.has(place) ? ['បានជ្រើសរើស · ចុចម្ដងទៀតដើម្បីដកចេញ','chosen']
-        : ['ទំនេរ · '+fare+' · ចុចដើម្បីជ្រើសរើស','free'];
-    return {title:seatNoun()+' '+place.label,facts:[...facts,...beside],status,state};
+    const beside=neighbourGenders(place).map(gender=>t('នៅក្បែរអ្នកដំណើរ'+genderWord[gender]));
+    const [status,state]=selected.has(place) ? [t('បានជ្រើសរើស · ចុចម្ដងទៀតដើម្បីដកចេញ'),'chosen']
+        : [t('ទំនេរ · :fare · ចុចដើម្បីជ្រើសរើស',{fare}),'free'];
+    return {title:placeName(place),facts:[...facts,...beside],status,state};
 }
 
 function totalFare(){
@@ -228,8 +230,8 @@ function renderPicked(){
     for(const place of selected){
         if(pickedChips.has(place))continue;
         const chip=element('button',{type:'button',className:'pick'});
-        chip.append(element('span',{textContent:seatNoun()+' '+place.label}),element('i',{textContent:'×',ariaHidden:'true'}));
-        chip.setAttribute('aria-label','ដក'+seatNoun()+' '+place.label+' ចេញ');
+        chip.append(element('span',{textContent:placeName(place)}),element('i',{textContent:'×',ariaHidden:'true'}));
+        chip.setAttribute('aria-label',t('ដក:noun :seat ចេញ',{noun:seatNoun(),seat:place.label}));
         chip.onclick=()=>toggle(place);
         pickedChips.set(place,chip);
         $('#picked').append(chip);
@@ -241,12 +243,12 @@ function update(){
         place.button.setAttribute('aria-pressed',selected.has(place));
     }
     $('#summary').textContent=selected.size
-        ? selected.size+' '+seatNoun()+' · '+totalFare()
-        : 'ជ្រើសរើស'+seatNoun()+'របស់អ្នកនៅលើរថយន្ត';
+        ? t(isSleeper()?':count គ្រែ':':count កៅអី',{count:selected.size})+' · '+totalFare()
+        : t('ជ្រើសរើស:nounរបស់អ្នកនៅលើរថយន្ត',{noun:seatNoun()});
     renderPicked();
     $('#clear').hidden=stage!==1 || !selected.size;
     $('#next').disabled=!selected.size;
-    $('#next').textContent=stage===1 && coach?(isSleeper()?'មើលកន្លែងគេង':'មើលពីកៅអី'):'បន្តទៅបង់ប្រាក់';
+    $('#next').textContent=t(stage===1 && coach?(isSleeper()?'មើលកន្លែងគេង':'មើលពីកៅអី'):'បន្តទៅបង់ប្រាក់');
     coach?.paint();
 }
 
@@ -386,7 +388,7 @@ function checkNeighbours(){
     const gender=$('#checkout [name=gender]:checked')?.value;
     const notes=gender ? [...selected].flatMap(place=>neighbourGenders(place)
         .filter(other=>other!==gender)
-        .map(other=>seatNoun()+' '+place.label+' នៅក្បែរអ្នកដំណើរ'+genderWord[other]+'។')) : [];
+        .map(other=>t(':Noun :seat នៅក្បែរអ្នកដំណើរ'+genderWord[other]+'។',{noun:seatNoun(),seat:place.label}))) : [];
     $('#neighbourNote').hidden=!notes.length;
     $('#neighbourText').textContent=notes.join(' ');
 }
@@ -402,7 +404,7 @@ $('#next').onclick=()=>{
     $('#fields').replaceChildren(...[...selected].map(place=>element('input',{type:'hidden',name:'seats[]',value:place.id})));
     $('#tripRoute').textContent=trip.dataset.route;
     $('#tripWhen').textContent=trip.dataset.when+' · '+trip.dataset.vehicleLabel;
-    $('#tripSeats').replaceChildren(...[...selected].map(place=>element('span',{textContent:seatNoun()+' '+place.label})));
+    $('#tripSeats').replaceChildren(...[...selected].map(place=>element('span',{textContent:placeName(place)})));
     $('#tripTotal').textContent=totalFare();
     $('#tripCode').textContent=trip.dataset.code;
     checkNeighbours();
@@ -412,7 +414,7 @@ $('#next').onclick=()=>{
 $('#checkout').addEventListener('close',()=>document.body.classList.remove('paying'));
 document.querySelectorAll('dialog').forEach(dialog=>{
     const close=element('button',{type:'button',className:'close',textContent:'×'});
-    close.setAttribute('aria-label','បិទ');
+    close.setAttribute('aria-label',t('បិទ'));
     close.onclick=()=>dialog.close();
     dialog.prepend(close);
 });

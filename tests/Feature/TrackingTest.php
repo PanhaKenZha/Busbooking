@@ -34,6 +34,7 @@ class TrackingTest extends TestCase
         $cities = $this->getJson('/live')->assertOk()->json('cities');
 
         $this->assertCount(count(config('nhatrip.cities')), $cities);
-        $this->assertSame(['name' => 'ភ្នំពេញ', 'english' => 'Phnom Penh', 'at' => [11.5696, 104.921]], $cities[0]);
+        $this->assertSame(['key' => 'ភ្នំពេញ', 'name' => 'ភ្នំពេញ', 'other' => 'Phnom Penh', 'at' => [11.5696, 104.921]], $cities[0]);
+        $this->assertSame('Phnom Penh', $this->getJson('/live?lang=en')->json('cities.0.name'));
     }
 }

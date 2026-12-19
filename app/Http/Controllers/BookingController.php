@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Gender;
 use App\Models\Trip;
+use App\Place;
 use App\VehicleType;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -100,7 +101,7 @@ class BookingController extends Controller
     {
         $day = $this->day($request);
         if ($trip->hasDepartedOn($day)) {
-            return redirect('/')->withErrors('រថយន្តនេះបានចេញដំណើរហើយ។');
+            return redirect('/')->withErrors(__('រថយន្តនេះបានចេញដំណើរហើយ។'));
         }
         $capacity = $trip->vehicle->capacity();
         $data = $request->validate([
@@ -129,20 +130,20 @@ class BookingController extends Controller
         try {
             DB::table('bookings')->insert($rows);
         } catch (UniqueConstraintViolationException) {
-            return back()->withErrors('កន្លែងនេះត្រូវបានកក់រួចហើយ។ សូមជ្រើសរើសកន្លែងផ្សេង។')->withInput();
+            return back()->withErrors(__('កន្លែងនេះត្រូវបានកក់រួចហើយ។ សូមជ្រើសរើសកន្លែងផ្សេង។'))->withInput();
         }
 
         $arrival = $trip->arrivalOn($day);
 
         return redirect('/?'.http_build_query(['from' => $trip->origin, 'to' => $trip->destination, 'day' => $day]))->with('ticket', [
             'code' => $trip->code,
-            'from' => $trip->origin,
-            'to' => $trip->destination,
+            'from' => Place::name($trip->origin),
+            'to' => Place::name($trip->destination),
             'day' => $day,
             'departs' => $trip->time(),
             'arrives' => $arrival->format('H:i').($trip->daysLaterOn($day) ? ' · '.$arrival->format('d/m/Y') : ''),
-            'pickup' => $trip->pickup,
-            'dropoff' => $trip->dropoff,
+            'pickup' => Place::terminal($trip->origin),
+            'dropoff' => Place::terminal($trip->destination),
             'vehicle' => $trip->vehicle->label(),
             'seatNoun' => $trip->vehicle->seatNoun(),
             'fare' => $trip->fare,
@@ -171,7 +172,7 @@ class BookingController extends Controller
             $onSale = $routeTrips->reject(fn (Trip $trip) => $trip->hasDepartedOn($date->toDateString()));
             $dates[] = [
                 'date' => $date->toDateString(),
-                'weekday' => $offset === 0 ? 'ថ្ងៃនេះ' : ($offset === 1 ? 'ថ្ងៃស្អែក' : $date->translatedFormat('l')),
+                'weekday' => $offset === 0 ? __('ថ្ងៃនេះ') : ($offset === 1 ? __('ថ្ងៃស្អែក') : $date->translatedFormat('l')),
                 'label' => $date->format('d/m'),
                 'cheapest' => $onSale->min('fare'),
             ];
