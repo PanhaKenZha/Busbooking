@@ -194,40 +194,8 @@ export function createCoach(canvas, berths) {
     glazing.quadraticCurveTo(-5.5,2.06,-5.5,1.9);
     glazing.lineTo(-5.5,1.34);
     glazing.lineTo(-7.212,1.34);
-    // Through the side glass: a warm-lit cabin with tied curtains and pillows,
-    // overlaid with palm-tree reflections. One canvas spans each window bay.
-    const cabinView=pattern(512,512,(c,w,h)=>{
-        const dusk=c.createLinearGradient(0,0,0,h);
-        dusk.addColorStop(0,'#4a3420');dusk.addColorStop(.45,'#2a1c11');dusk.addColorStop(1,'#0c0907');
-        c.fillStyle=dusk;c.fillRect(0,0,w,h);
-        c.shadowColor='#ffcf7a';c.shadowBlur=18;
-        c.fillStyle='#ffe0a0';c.fillRect(0,h*.06,w,5);
-        for(const x of [.3,.7]){c.beginPath();c.arc(w*x,h*.14,7,0,Math.PI*2);c.fill()}
-        c.fillRect(0,h*.84,w,3);
-        c.shadowBlur=0;
-        c.fillStyle='#223154';c.fillRect(w*.12,h*.3,w*.76,h*.34);
-        c.fillStyle='#b9ab8f';
-        for(const x of [.22,.52]){c.beginPath();c.roundRect(w*x,h*.5,w*.24,h*.13,14);c.fill()}
-        c.fillStyle='#1b2847';c.fillRect(w*.08,h*.63,w*.84,h*.1);
-        for(const x of [0,w]){
-            const drape=c.createLinearGradient(x-50,0,x+50,0);
-            drape.addColorStop(0,'#a8946e');drape.addColorStop(.5,'#e8d9b6');drape.addColorStop(1,'#a8946e');
-            c.fillStyle=drape;c.fillRect(x-48,h*.08,96,h*.72);
-            c.fillStyle='#c7b48c';c.fillRect(x-50,h*.42,100,14);
-        }
-        c.fillStyle='rgba(255,255,255,.07)';
-        for(const x of [.1,.55]){
-            c.beginPath();c.moveTo(w*x,0);c.lineTo(w*(x+.16),0);c.lineTo(w*(x+.02),h);c.lineTo(w*(x-.14),h);c.fill();
-        }
-        const sheen=c.createLinearGradient(0,0,w,h);
-        sheen.addColorStop(0,'rgba(140,170,220,.18)');sheen.addColorStop(.5,'rgba(0,0,0,0)');sheen.addColorStop(1,'rgba(255,170,120,.12)');
-        c.fillStyle=sheen;c.fillRect(0,0,w,h);
-    },.5,1/1.68);
-    cabinView.offset.set(1.7,-2/1.68);
-    cabinView.wrapT=T.ClampToEdgeWrapping;
-    const lit=new T.MeshPhysicalMaterial({color:0x7e9bb3,map:cabinView,emissive:0xffd9aa,emissiveMap:cabinView,emissiveIntensity:.11,
-        metalness:.48,roughness:.09,clearcoat:1,envMapIntensity:2.1});
-    extrude(glazing,2.96,tint).material=[lit,tint];
+    // Plain flush tinted glass all the way round: one clean dark band.
+    extrude(glazing,2.96,tint);
     details.windshield(shell,-7.285,2.475,2.91,2.24,.19);
     text(shell,'NhaTrip',-7.22,3.4,0,2.2,.36,-Math.PI/2);
     // Front mask: grille with gold trim, badge, bumper and LED headlamps.
@@ -290,7 +258,7 @@ export function createCoach(canvas, berths) {
         text(shell,'NhaTrip',-.9,1.55,s*1.548,4.8,.8,s>0?0:Math.PI,0,'italic bold 100px Arial');
         box(shell,gold,.46,1.975,s*1.545,12.1,.022,.008);
         box(shell,gold,-.2,3.705,s*1.545,13.4,.018,.008);
-        for(const x of [-3.4,-1.4,.6,2.6,4.6]) box(shell,ink,x,2.84,s*1.551,.06,1.68,.008);
+        for(const x of [-3.4,-1.4,.6,2.6,4.6]) box(shell,ink,x,2.84,s*1.551,.02,1.56,.004);
         box(shell,ink,-5.52,2.48,s*1.551,.07,2.4,.008);
         if(s>0) box(shell,tint,-5.95,.98,1.537,.8,.66,.01);
 
@@ -429,6 +397,15 @@ export function createCoach(canvas, berths) {
         box(restroomDoor,ink,6.811,1.24,.545,.014,.34,.065,.007);
         box(restroomDoor,gold,6.8,1.24,.545,.01,.27,.023,.004);
         box(g,glow,7.1,2.65,.36,.31,.016,.11);
+        // Wayfinding from the aisle: a lit blade sign over the door, an arrow
+        // on the floor, a doormat and a glowing threshold strip.
+        box(g,ink,6.62,2.28,.36,.05,.22,.54,.03);
+        text(g,'បន្ទប់ទឹក',6.592,2.29,.36,.46,.15,-Math.PI/2);
+        box(g,glow,6.6,2.165,.36,.01,.012,.48);
+        text(g,'បន្ទប់ទឹក →',5.72,.131,.36,1,.22,0,-Math.PI/2);
+        box(g,0x2a2f45,6.45,.13,.36,.4,.012,.5,.004);
+        box(g,gold,6.45,.137,.36,.36,.002,.46);
+        box(g,glow,6.7,.137,.36,.03,.008,.52);
         box(g,0xfff9ee,7.43,.53,.36,.16,.45,.38,.04);
         box(g,chrome,7.34,.68,.36,.024,.055,.105,.008);
         disk(g,linen,7.08,.83,.779,.085,.128);
@@ -597,6 +574,11 @@ export function createCoach(canvas, berths) {
             well.rotation.x=-Math.PI/2;
             const below=text(g,'↓ កន្លែងអ្នកបើកបរ',-6.02,.05,.36,1.45,.24,0,-Math.PI/2);
             cabWell.push(well,below);
+            // The restroom is downstairs: say so where the upper aisle ends.
+            const end=box(g,wallCream,6.76,.66,0,.05,1.3,2.84);
+            const notice=text(g,'បន្ទប់ទឹកនៅជាន់ក្រោម ↓',6.73,.86,.36,.54,.11,-Math.PI/2);
+            cabWell.push(end,notice);
+            floorLabels.push(text(g,'បន្ទប់ទឹក ↓ ជាន់ក្រោម',5.72,.122,.36,1.05,.2,0,-Math.PI/2));
         }
         floorLabels.push(text(g,level?'ជាន់លើ':'ជាន់ក្រោម',.7,.14,.36,3.9,.49,0,-Math.PI/2));
         return g;

@@ -16,7 +16,7 @@ function describeBed(berth){
     }
 }
 $('#coach').addEventListener('viewberth',event=>describeBed(event.detail));
-const berths = [];
+const berths = [], lastColumn=5;
 let trip, stage=0, coach, picking, places=berths, peeking=false;
 
 /**
@@ -195,11 +195,12 @@ function neighbourGenders(place){
  */
 function describe(place){
     if(place.toilet){
-        return {title:'បន្ទប់ទឹក',facts:['ខាងក្រោយ · ជាន់ក្រោម','បង្គន់ · ទឹកលាងដៃ · កញ្ចក់'],status:'ចុចដើម្បីបើកទ្វារមើលខាងក្នុង',state:'free'};
+        return {title:'បន្ទប់ទឹក',facts:['ខាងក្រោយបង្អស់ · ក្រោយគ្រែ 16–18 · ជាន់ក្រោម','បង្គន់ · ទឹកលាងដៃ · កញ្ចក់'],status:'ចុចដើម្បីបើកទ្វារមើលខាងក្នុង',state:'free'};
     }
     const facts=place.level===undefined
         ? [{window:'ជាប់បង្អួច',aisle:'ជាប់ផ្លូវដើរ',middle:'កៅអីកណ្ដាល'}[place.position],'ជួរទី '+place.rowNumber]
-        : [place.level?'ជាន់លើ':'ជាន់ក្រោម',place.z>0?'ជួរគ្រែទោល':'ជួរគ្រែគូ',Math.abs(place.z)>.5?'ជាប់បង្អួច':'ជាប់ផ្លូវដើរ'];
+        : [place.level?'ជាន់លើ':'ជាន់ក្រោម',place.z>0?'ជួរគ្រែទោល':'ជួរគ្រែគូ',Math.abs(place.z)>.5?'ជាប់បង្អួច':'ជាប់ផ្លូវដើរ',
+            ...(place.column===lastColumn?['ជាប់បន្ទប់ទឹក']:[])];
     const fare=Number(trip?.dataset.fare ?? 0).toLocaleString('en-US')+' ៛';
     if(place.button.disabled){
         const who=place.gender?'អ្នកដំណើរ'+genderWord[place.gender]:'អ្នកដំណើរម្នាក់';
