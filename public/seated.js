@@ -7,8 +7,6 @@ export function seatedVehicle(type, tools){
     const length=van?7.3:14, half=length/2, side=van?1.16:1.5;
     const base=van?.55:1.03, height=van?2.72:3.56;
     const paint=van?0x354679:0x193974, brass=0xeab568;
-    const lacquer=new T.MeshPhysicalMaterial({color:paint,metalness:.48,roughness:.24,clearcoat:1,clearcoatRoughness:.09});
-    const glazing=new T.MeshPhysicalMaterial({color:0x192842,metalness:.68,roughness:.08,clearcoat:1,envMapIntensity:2.2});
     const exterior=new T.Group(), room=new T.Group();
     const front=van?-.44:0;
     const bodyLength=length+(van?-.88:0);
@@ -16,69 +14,264 @@ export function seatedVehicle(type, tools){
     const nose=-half;
     const line=van?1.27:1.76;
     const arch=van?.48:.7;
-    box(exterior,lacquer,cabinCenter,(line+.26)/2,0,bodyLength,line-.26,side*2,.17);
-    box(exterior,glazing,cabinCenter,(height+line)/2,0,bodyLength-.02,height-line,side*2-.035,.21);
-    box(exterior,lacquer,cabinCenter,height-.08,0,bodyLength-.09,.21,side*2-.06,.1);
-    box(exterior,lacquer,cabinCenter,line,0,bodyLength,.12,side*2,.06);
-    details.windshield(exterior,van?nose+.605:nose-.135,van?1.933:2.16,van?2.08:2.88,van?1.272:2.23,van?.48:.095);
-    if(van){
-        box(exterior,lacquer,nose+.64,.84,0,1.3,1.05,2.27,.22);
-        box(exterior,lacquer,nose+.63,1.28,0,1.18,.15,2.21,.07).rotation.z=.15;
-        box(exterior,glazing,nose+.83,1.93,0,.22,1.41,2.12,.1).rotation.z=-.32;
-        box(exterior,ink,nose+.08,.52,0,.19,.23,2.14,.09);
-        box(exterior,ink,nose+.01,.91,0,.08,.55,1.22,.04);
-        for(let j=0;j<5;j++) box(exterior,chrome,nose-.04,.71+j*.095,0,.02,.023,1.09);
-        disk(exterior,chrome,nose-.07,.93,0,.14,.04).rotation.z=Math.PI/2;
-        disk(exterior,ink,nose-.1,.93,0,.11,.04).rotation.z=Math.PI/2;
-        text(exterior,'NhaTrip',nose+.749,2.33,0,1.85,.25,-Math.PI/2);
-    }else{
-        box(exterior,glazing,nose,2,0,.05,2.21,2.83,.02);
-        text(exterior,'NhaTrip',nose-.102,2.91,0,2.4,.36,-Math.PI/2);
-        box(exterior,ink,nose,.63,0,.1,.27,2,.04);
+    /** A flat four-cornered panel, corners given as [x,y,z]. */
+    function quad(material,corners){
+        const shape=new T.BufferGeometry();
+        const [a,b,c,d]=corners;
+        shape.setAttribute('position',new T.Float32BufferAttribute([...a,...b,...c,...a,...c,...d],3));
+        shape.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,0,1,1,0,1],2));
+        shape.computeVertexNormals();
+        exterior.add(new T.Mesh(shape,material));
     }
-    for(const sign of [-1,1]){
-        function panel(c,x,y,z,w,h,d,r=0){return box(exterior,c,x,y,z*sign,w,h,d,r)}
-        panel(brass,cabinCenter,line+.07,side,bodyLength-.3,.035,.024);
-        panel(ink,cabinCenter,.36,side,bodyLength-.35,.09,.03);
-        panel(brass,cabinCenter,height-.22,side-.015,bodyLength-.42,.035,.035);
-        const count=van?4:8;
-        for(let i=0;i<count;i++){
-            const x=half-.32-(bodyLength-.64)/count*i;
-            panel(ink,x,(line+height)/2,side,.085,height-line-.38,.04);
-            panel(0x295061,x-(bodyLength-.64)/count/2,height-.35,side-.012,(bodyLength-.64)/count-.12,.11,.014);
+    /**
+     * The NhaTrip side livery: a blue-to-violet swoosh rising towards the
+     * front with an orange pinstripe and the wordmark. Drawn mirrored for
+     * the far side so the swoosh always sweeps forward.
+     */
+    function livery(flip,{width=1024,height=146,word='#ffffff',wordAt=.62,wordSize=40,extra=null,after=null}={}){
+        const surface=document.createElement('canvas');
+        surface.width=width;surface.height=height;
+        const c=surface.getContext('2d'), w=width, h=height;
+        c.save();
+        if(flip){c.translate(w,0);c.scale(-1,1)}
+        if(extra)extra(c,w,h);
+        const sweep=c.createLinearGradient(0,0,w,0);
+        sweep.addColorStop(0,'#6a4ce0');sweep.addColorStop(1,'#3b5bdb');
+        c.fillStyle=sweep;
+        c.beginPath();
+        c.moveTo(w*.05,h*.06);
+        c.quadraticCurveTo(w*.5,h*.12,w,h*.5);
+        c.lineTo(w,h);
+        c.quadraticCurveTo(w*.55,h*.62,w*.12,h*.3);
+        c.closePath();
+        c.fill();
+        c.strokeStyle='#ff8a3d';
+        c.lineWidth=h*.034;
+        c.beginPath();
+        c.moveTo(w*.14,h*.4);
+        c.quadraticCurveTo(w*.56,h*.74,w,h*1.08);
+        c.stroke();
+        if(after)after(c,w,h);
+        c.restore();
+        c.fillStyle=word;
+        c.font=`bold ${wordSize}px Arial`;
+        c.textAlign='center';
+        c.textBaseline='middle';
+        c.fillText('NhaTrip',flip?w*(1-wordAt):w*wordAt,h*.54);
+        const map=new T.CanvasTexture(surface);
+        map.colorSpace=T.SRGBColorSpace;
+        map.anisotropy=8;
+        return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false});
+    }
+    const pearl=new T.MeshPhysicalMaterial({color:0xf1f2f4,metalness:.22,roughness:.28,clearcoat:1,clearcoatRoughness:.07});
+    const tinted=new T.MeshPhysicalMaterial({color:0x10151f,metalness:.6,roughness:.06,clearcoat:1,envMapIntensity:2.4,side:T.DoubleSide});
+    const trim=new T.MeshStandardMaterial({color:0x1b1f27,roughness:.62});
+    const led=new T.MeshBasicMaterial({color:0xeaf6ff});
+    /**
+     * A swept headlamp: a dark housing wrapping round the corner with a
+     * projector lens and an LED strip underneath.
+     */
+    function headlamp(x,y,z,sign,{length=.5,tall=.15}={}){
+        const housing=box(exterior,trim,x,y,z*sign,.1,tall,length,.04);
+        housing.rotation.y=sign*.28;
+        for(const offset of [-.12,.1]){
+            const lens=disk(exterior,chrome,x-.05,y+.012,(z+offset)*sign,.05,.02);
+            lens.rotation.z=Math.PI/2;
+            disk(exterior,led,x-.058,y+.012,(z+offset)*sign,.032,.012).rotation.z=Math.PI/2;
         }
-        if(van){
-            panel(0x222c4d,-1.35,.87,side,.022,.8,.022);
-            panel(chrome,-1.61,1.14,side,.23,.055,.044);
-            panel(ink,nose+.85,1.93,1.095,.09,1.42,.07).rotation.z=-.32;
-            panel(lacquer,nose+.65,1.59,1.06,.42,.54,.075,.035).rotation.z=-.31;
+        box(exterior,led,x-.052,y-tall*.36,z*sign,.012,.018,length*.9,.006).rotation.y=sign*.28;
+    }
+
+    if(van)highRoofVan();
+    else modernCoach();
+
+    /**
+     * A modern single-deck intercity coach in the sleeper's style: one
+     * extruded body with a gently raked front, flush wraparound glazing, a
+     * lit destination display, luggage bays and roof-corner mirrors, in
+     * pearl white with the NhaTrip swoosh.
+     */
+    function modernCoach(){
+        const wheels=[nose+2.5,half-2.92], reach=.86;
+        const profile=new T.Shape();
+        profile.moveTo(-6.9,.34);
+        for(const x of wheels){
+            profile.lineTo(x-reach,.34);
+            profile.lineTo(x-reach,arch);
+            profile.absarc(x,arch,reach,Math.PI,0,true);
+            profile.lineTo(x+reach,.34);
         }
-        const mirrorX=nose+(van?.91:.18);
-        panel(ink,mirrorX,line+.29,side+.1,.12,.09,.36);
-        panel(ink,mirrorX,line+.42,side+.24,.2,.35,.16,.065);
-        details.lamps(exterior,nose-.034,van?.986:1.025,side-.315,sign);
-        if(!van){
-            for(const x of [-3.44,-1.17,1.1,3.37])panel(ink,x,.75,side+.015,.015,.76,.014);
-            for(const x of [-2.3,0,2.3])panel(details.alloy,x,.72,side+.024,.24,.024,.014);
-            for(let j=0;j<7;j++)panel(ink,5.98,.544+j*.084,side+.021,1.32,.035,.015);
-            for(const x of [nose+.29,nose+1.56])panel(ink,x,1.79,side+.028,.038,2.88,.04);
-        }else{
-            panel(ink,.37,.835,side+.012,.022,.92,.018);
-            panel(details.alloy,.62,1.16,side+.026,.226,.042,.03,.013);
-            panel(ink,.96,.439,side+.012,2.42,.045,.015);
-        }
-        panel(0xdd4024,half-.08,1.12,side-.12,.17,.68,.19,.05);
-        text(exterior,'NhaTrip',.28,van?.89:1.1,(side+.022)*sign,van?2.68:4.4,van?.46:.76,sign>0?0:Math.PI);
-        for(const x of [nose+(van?1.22:2.5),half-(van?1.3:2.92)]){
-            details.wheel(exterior,x,arch,side,sign);
+        profile.lineTo(6.8,.34);
+        profile.quadraticCurveTo(7,.34,7,.55);
+        profile.lineTo(7,3.28);
+        profile.quadraticCurveTo(7,3.56,6.72,3.56);
+        profile.lineTo(-6.45,3.56);
+        profile.quadraticCurveTo(-6.98,3.56,-7,3.12);
+        profile.lineTo(-7.12,1.3);
+        profile.lineTo(-7.12,.55);
+        profile.quadraticCurveTo(-7.12,.34,-6.9,.34);
+        const slab=(shape,depth,material)=>{
+            const solid=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelThickness:.06,bevelSize:.06,bevelSegments:4,curveSegments:24});
+            solid.translate(0,0,-depth/2);
+            exterior.add(new T.Mesh(solid,material));
+        };
+        slab(profile,2*side-.12,pearl);
+        // Flush glazing: windscreen, front door and one side band.
+        const front=y=>-7.12+(y-1.3)*.0659-.012;
+        const glazing=new T.Shape();
+        glazing.moveTo(front(1.36),1.36);
+        glazing.lineTo(front(3.1),3.1);
+        glazing.lineTo(6.5,3.1);
+        glazing.quadraticCurveTo(6.66,3.1,6.66,2.94);
+        glazing.lineTo(6.66,2.12);
+        glazing.quadraticCurveTo(6.66,1.96,6.48,1.96);
+        glazing.lineTo(-5.45,1.96);
+        glazing.quadraticCurveTo(-5.55,1.96,-5.55,1.82);
+        glazing.lineTo(-5.55,1.36);
+        glazing.lineTo(front(1.36),1.36);
+        slab(glazing,2*side-.1,tinted);
+        details.windshield(exterior,-7.2,2.23,2.86,1.72,.12);
+        // Destination display, grille, badge, bumper and swept LED headlamps.
+        box(exterior,trim,-7.04,3.33,0,.05,.26,1.9,.03);
+        text(exterior,'NhaTrip · ភ្នំពេញ',-7.07,3.33,0,1.7,.2,-Math.PI/2,0,'bold 100px Arial');
+        box(exterior,trim,-7.2,.97,0,.04,.38,2*side-.08,.05);
+        for(let j=0;j<3;j++)box(exterior,0x2c313c,-7.225,.86+j*.09,0,.012,.025,1.3);
+        box(exterior,chrome,-7.225,1.13,0,.014,.03,1.5,.01);
+        disk(exterior,chrome,-7.2,1.3,0,.1,.03).rotation.z=Math.PI/2;
+        box(exterior,trim,-7.12,.43,0,.2,.18,2*side-.02,.06);
+        for(const sign of [-1,1])headlamp(-7.2,.98,side-.4,sign,{length:.62,tall:.22});
+        // Rear: tinted window with the wordmark, engine louvres, lamps, bumper; AC pod on the roof.
+        box(exterior,tinted,7.06,2.75,0,.02,.7,2*side-.5,.04);
+        text(exterior,'NhaTrip',7.075,2.75,0,1.9,.32,Math.PI/2,0,'italic bold 100px Arial');
+        for(let j=0;j<6;j++)for(const z of [-.5,.5])box(exterior,trim,7.065,.8+j*.11,z,.016,.05,.86);
+        box(exterior,trim,7.04,.43,0,.16,.16,2*side-.02,.06);
+        box(exterior,pearl,2.4,3.66,0,3.4,.2,2.2,.09);
+        const u=(x,w)=>(x+7)/14*w, v=(y,h)=>(1.95-y)/1.55*h;
+        for(const sign of [-1,1]){
+            const at=sign*(side+.004);
+            const graphics=livery(sign<0,{width:2048,height:256,wordSize:78,wordAt:.56,
+                extra:(c,w,h)=>{
+                    // Luggage bay doors between the axles.
+                    c.strokeStyle='rgba(20,24,34,.45)';c.lineWidth=3;
+                    for(const x of [-3.5,-1.2,1.1])c.strokeRect(u(x,w),v(1.12,h),u(x+2.2,w)-u(x,w),v(.45,h)-v(1.12,h));
+                },
+                after:(c,w,h)=>{
+                    c.globalCompositeOperation='destination-out';
+                    for(const x of wheels){
+                        c.beginPath();
+                        c.ellipse(u(x,w),v(arch,h),reach/14*w,reach/1.55*h,0,0,Math.PI*2);
+                        c.rect(u(x-reach,w),v(arch,h),u(x+reach,w)-u(x-reach,w),h);
+                        c.fill();
+                    }
+                    c.globalCompositeOperation='source-over';
+                }});
+            const side_=new T.Mesh(new T.PlaneGeometry(14,1.55),graphics);
+            side_.position.set(0,1.175,sign*(side+.008));
+            side_.rotation.y=sign>0?0:Math.PI;
+            exterior.add(side_);
+            for(const [from,to] of [[-6.9,wheels[0]-reach-.02],[wheels[0]+reach+.02,wheels[1]-reach-.02],[wheels[1]+reach+.02,6.95]]){
+                box(exterior,trim,(from+to)/2,.4,at,to-from,.12,.014,.01);
+            }
+            for(const x of [-3.4,-1.15,1.15,3.4])box(exterior,ink,x,2.53,at,.02,1.14,.006);
+            if(sign>0)for(const x of [-6.9,-5.58])box(exterior,trim,x,1.85,at,.02,3,.008);
+            for(const x of [-5.9,-2.3,0,2.3,5.9])box(exterior,0xffad3b,x,.6,at,.12,.05,.014,.01);
+            box(exterior,0xe0301e,7.04,1.3,sign*(side-.22),.05,1.1,.2,.03);
+            // Rabbit-ear mirrors reaching forward from the roof corners.
+            box(exterior,trim,-7.22,3.15,sign*(side-.02),.55,.05,.05,.02).rotation.z=.55;
+            box(exterior,trim,-7.45,2.7,sign*(side+.02),.09,.55,.2,.04);
+            for(const x of wheels)details.wheel(exterior,x,arch,side,sign);
         }
     }
 
-    box(exterior,glazing,half,van?1.95:2.63,0,.055,van?.88:1.07,2*side-.32,.027);
-    text(exterior,'NhaTrip',half+.04,van?1.887:2.61,0,1.77,.3,Math.PI/2);
-    box(exterior,ink,half,.388,0,.12,.145,2*side-.14,.06);
-    box(exterior,brass,half+.032,van?1.39:1.89,0,.026,.027,2*side-.39);
-    for(let j=0;j<5;j++)box(exterior,ink,half+.026,.77+.077*j,0,.039,.032,1.55);
+    /**
+     * The high-roof commuter van that runs most minibus routes in Cambodia:
+     * one extruded side profile with a short sloping bonnet, steeply raked
+     * windscreen, tall roof, flush black window band and a sliding door, in
+     * pearl white with the NhaTrip swoosh. No maker's badges.
+     */
+    function highRoofVan(){
+        const sill=.3, top=2.72, wheels=[nose+1.22,half-1.3];
+        const profile=new T.Shape();
+        profile.moveTo(nose+.05,sill);
+        for(const x of wheels){
+            profile.lineTo(x-.55,sill);
+            profile.absarc(x,arch,.58,Math.PI+.317,-.317,true);
+        }
+        profile.lineTo(half-.04,sill);
+        profile.lineTo(half,sill+.06);
+        profile.lineTo(half,top-.16);
+        profile.quadraticCurveTo(half,top,half-.2,top);
+        profile.lineTo(-1.9,top);
+        profile.quadraticCurveTo(-2.5,top,-2.78,2.38);
+        profile.lineTo(-3.34,1.34);
+        profile.quadraticCurveTo(-3.55,1.22,-3.63,1.08);
+        profile.lineTo(-3.66,.62);
+        profile.quadraticCurveTo(-3.67,sill,nose+.05,sill);
+        const bevel=.05;
+        const shell=new T.ExtrudeGeometry(profile,{depth:2*side-2*bevel,bevelEnabled:true,bevelThickness:bevel,bevelSize:.035,bevelSegments:4,curveSegments:24});
+        shell.translate(0,0,-side+bevel);
+        exterior.add(new T.Mesh(shell,pearl));
+
+        // Windscreen on the rake: a black frame with the glass set into it, wipers below.
+        const rake=(out,y,inset)=>{
+            const x=-3.34+(y-1.34)*.538-.87*out;
+            return [[x,y+.5*out,-inset],[x,y+.5*out,inset]];
+        };
+        const [frameLow,frameLowB]=rake(.055,1.37,side-.05), [frameTop,frameTopB]=rake(.055,2.38,side-.07);
+        quad(trim,[frameLow,frameLowB,frameTopB,frameTop]);
+        const [glassLow,glassLowB]=rake(.07,1.43,side-.15), [glassTop,glassTopB]=rake(.07,2.31,side-.16);
+        const sky=document.createElement('canvas');
+        sky.width=16;sky.height=256;
+        const paint=sky.getContext('2d'), fade=paint.createLinearGradient(0,256,0,0);
+        fade.addColorStop(0,'#080e19');fade.addColorStop(.3,'#1c3046');fade.addColorStop(.62,'#5d7f9a');fade.addColorStop(.8,'#22384d');fade.addColorStop(1,'#0a111c');
+        paint.fillStyle=fade;paint.fillRect(0,0,16,256);
+        const reflection=new T.CanvasTexture(sky);
+        reflection.colorSpace=T.SRGBColorSpace;
+        quad(new T.MeshPhysicalMaterial({color:0xb8cadb,map:reflection,metalness:.5,roughness:.06,clearcoat:1,envMapIntensity:2.2,side:T.DoubleSide}),
+            [glassLow,glassLowB,glassTopB,glassTop]);
+        for(const z of [-.45,.3])box(exterior,trim,-3.27,1.44,z,.03,.022,.66,.01).rotation.y=.12;
+        // Nose: chrome bar between swept LED headlamps, wide lower grille,
+        // body-colour bumper with a black intake, fog lamps and a plate.
+        box(exterior,chrome,-3.71,.99,0,.024,.045,1.22,.012);
+        box(exterior,trim,-3.705,.78,0,.04,.24,1.32,.04);
+        for(let j=0;j<3;j++)box(exterior,0x2c313c,-3.728,.7+j*.07,0,.01,.02,1.2);
+        box(exterior,pearl,-3.65,.47,0,.18,.27,2*side-.02,.09);
+        box(exterior,trim,-3.745,.42,0,.03,.11,1.2,.03);
+        for(const z of [-.88,.88])disk(exterior,led,-3.745,.44,z,.05,.02).rotation.z=Math.PI/2;
+        box(exterior,0x1f2b52,-3.745,.6,0,.012,.11,.42,.01);
+        text(exterior,'NhaTrip',-3.752,.6,0,.38,.07,-Math.PI/2);
+        for(const sign of [-1,1])headlamp(-3.68,.99,side-.33,sign,{length:.54,tall:.17});
+
+        for(const sign of [-1,1]){
+            const at=sign*(side+.004);
+            // Front door window follows the A-pillar; the passenger band runs flush to the back.
+            quad(tinted,[[-3.0,1.42,at],[-2.06,1.42,at],[-2.06,2.3,at],[-2.55,2.3,at]]);
+            box(exterior,tinted,.73,1.88,at,5.3,.92,.012,.008);
+            box(exterior,trim,-2.0,.98,at,.012,1.36,.008);
+            box(exterior,chrome,-2.2,1.3,sign*(side+.01),.16,.03,.02,.008);
+            if(sign>0){
+                // Sliding door on the kerb side: seams, rail and handle.
+                for(const x of [-1.86,-.62])box(exterior,trim,x,.98,at,.012,1.36,.008);
+                box(exterior,trim,.3,1.4,at,1.7,.02,.008);
+                box(exterior,chrome,-.8,1.22,sign*(side+.01),.18,.035,.02,.008);
+            }
+            // Black lower cladding along the sill.
+            box(exterior,trim,.02,.39,at,7.1,.14,.014,.01);
+            const swoosh=new T.Mesh(new T.PlaneGeometry(7,1),livery(sign<0));
+            swoosh.position.set(0,.88,sign*(side+.007));
+            swoosh.rotation.y=sign>0?0:Math.PI;
+            exterior.add(swoosh);
+            // Mirrors on stalks at the A-pillar.
+            box(exterior,trim,-2.92,1.5,sign*(side+.08),.1,.05,.2,.02);
+            box(exterior,trim,-2.92,1.62,sign*(side+.2),.09,.3,.14,.04);
+            box(exterior,0xd23a22,half-.03,1.25,sign*(side-.1),.06,.8,.16,.03);
+            for(const x of wheels)details.wheel(exterior,x,arch,side,sign);
+        }
+        // Rear: tailgate glass, bumper and the wordmark.
+        box(exterior,tinted,half+.006,1.92,0,.012,.8,2*side-.4,.006);
+        text(exterior,'NhaTrip',half+.016,2.05,0,1.1,.2,Math.PI/2);
+        box(exterior,trim,half+.04,.42,0,.14,.24,2*side-.03,.08);
+    }
 
     const start=van?-2.04:-5.22, pitch=van?1.17:1.14;
     const frontWall=van?-2.87:-6.85;
