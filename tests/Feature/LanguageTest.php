@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Trip;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -16,6 +17,7 @@ class LanguageTest extends TestCase
     {
         parent::setUp();
         $this->travelTo('2026-12-19 10:00:00');
+        $this->actingAs(User::factory()->create());
     }
 
     public function test_the_page_is_in_khmer_by_default(): void

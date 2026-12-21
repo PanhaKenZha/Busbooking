@@ -302,7 +302,7 @@ export function createScenery() {
             if(far[2])far[2].position.y=landscapeLift-group.position.y;
         },
         scroll(seconds) {
-            for(const {map,rate} of layers)map.offset.x=(map.offset.x-rate*seconds)%1;
+            for(const {map,rate} of layers)map.offset.x=(map.offset.x+rate*seconds)%1;
             roadside.scroll(seconds);
         },
     };

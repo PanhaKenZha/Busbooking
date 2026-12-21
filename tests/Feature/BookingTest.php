@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Trip;
+use App\Models\User;
 use App\PaymentMethod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,7 @@ class BookingTest extends TestCase
     {
         parent::setUp();
         $this->travelTo('2026-12-19 10:00:00');
+        $this->actingAs(User::factory()->create());
     }
 
     /**

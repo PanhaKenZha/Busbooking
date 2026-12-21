@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\LoadNetwork;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -13,7 +14,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [SetLocale::class]);
+        $middleware->web(append: [SetLocale::class, LoadNetwork::class]);
+        $middleware->redirectGuestsTo(fn (Request $request): string => route(match (true) {
+            $request->is('admin', 'admin/*') => 'legacy.login',
+            $request->is('panel', 'panel/*') => 'login',
+            default => 'account.login',
+        }));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

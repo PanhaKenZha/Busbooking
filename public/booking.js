@@ -306,12 +306,6 @@ document.querySelectorAll('.models [data-turn]').forEach(arrow=>arrow.onclick=()
 const markScrolled=()=>document.body.classList.toggle('scrolled',scrollY>40);
 addEventListener('scroll',markScrolled,{passive:true});
 markScrolled();
-// Light and dark mode, remembered on this device.
-$('#theme').onclick=()=>{
-    const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
-    document.documentElement.dataset.theme=theme;
-    localStorage.setItem('nhatrip-theme',theme);
-};
 // Cards glide up softly the first time they scroll into view.
 const reveal=new IntersectionObserver(entries=>{
     for(const entry of entries){
@@ -427,7 +421,7 @@ $('#changeSeats').onclick=()=>{
 $('#next').onclick=()=>{
     if(stage===1 && (coach || isSleeper()))return go(2);
     $('#checkout form').action='/book/'+encodeURIComponent(trip.dataset.code);
-    $('#fields').replaceChildren(...[...selected].map(place=>element('input',{type:'hidden',name:'seats[]',value:place.id})));
+    $('#fields').replaceChildren(element('input',{type:'hidden',name:'quoted_fare',value:trip.dataset.fare}),...[...selected].map(place=>element('input',{type:'hidden',name:'seats[]',value:place.id})));
     $('#tripRoute').textContent=trip.dataset.route;
     $('#tripWhen').textContent=trip.dataset.when+' · '+trip.dataset.vehicleLabel;
     $('#tripSeats').replaceChildren(...[...selected].map(place=>element('span',{textContent:placeName(place)})));

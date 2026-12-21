@@ -1,58 +1,113 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+<p align="center"><img src="public/assets/nhatrip/logo.png" width="320" alt="NhaTrip"></p>
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+# NhaTrip: bus and van booking
 
-## About Laravel
+NhaTrip sells seats on buses, sleeper coaches and minivans across Cambodia, with routes on to Laos and Vietnam. Travellers pick their seat inside a 3D model of the vehicle, pay with a Cambodian bank app or a card, and get their ticket on screen. Staff run trips, routes, payments and coupons from an admin panel.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+The site is in Khmer first, with English throughout.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## What it does
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+**For travellers**
 
-## Learning Laravel
+- Search by route and day, filter by vehicle type and time of day, and compare trips on 3D trip cards.
+- Choose seats inside a 3D sleeper coach, a single-deck bus or a high-roof minivan. Booked seats are locked and show the traveller's gender, so women can sit next to women. The toilet and the driver's cab are labelled and can be opened.
+- Track a departed vehicle on a live map built on OpenStreetMap.
+- Check out in three steps: **account → traveller → payment**. Booking needs an account, and signing in or registering happens inside the checkout, so chosen seats are kept. The traveller's details are filled in from the account.
+- Pay with KHQR (Bakong), ABA, ACLEDA, Wing, a Visa or Mastercard card, or cash when boarding.
+- Enter a coupon code to see the discount before paying.
+- See upcoming and past bookings under **My trips**. Change name, email, phone and password under **Account settings**.
+- Switch between light and dark mode, and between Khmer and English.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+**For staff, at `/panel`**
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- **Tickets:** search, check, correct and cancel bookings, and collect cash.
+- **Routes and fares**, **countries** and **locations and stations**.
+- **Coupons:** create codes or generate them. Each coupon is a percentage or a fixed amount and can have a minimum fare, a use limit and start and end dates. Coupons can be paused, edited and deleted, and the page shows how much discount has been given.
+- **Payments:** choose which payment methods the checkout offers.
+- **Branding:** brand name, brand colour and logo for the public site.
+- **My account:** profile and password.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+The sidebar is grouped and can be collapsed to icons; the choice is remembered. On phones it becomes a slide-in drawer. The account drop-down sits in the top bar.
 
-## Agentic Development
+## Getting started
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+You need PHP 8.3 or newer with SQLite, Composer, and Node 20 or newer.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer setup            # install, create .env, generate key, migrate, build assets
+php artisan db:seed       # sample trips, a test traveller and the local admin
+composer run dev          # serve the app and watch the assets
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Open the URL that `php artisan serve` prints.
 
-## Contributing
+**Sample accounts (local only):**
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+| Who | Email | Password |
+| --- | --- | --- |
+| Traveller | `test@example.com` | `password` |
 
-## Code of Conduct
+`AdminSeeder` only runs in the `local` and `testing` environments. On a real server, create the first admin yourself and give them a strong password:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
 
-## Security Vulnerabilities
+## Payments: what is real and what is not
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+The checkout is a **complete user interface, but no money moves yet.** Choosing a bank app or a card marks the booking paid at once, and the QR code is a demo. Before going live, connect each method to its provider:
 
-## License
+| Method | Provider to integrate | What to do |
+| --- | --- | --- |
+| KHQR | NBC Bakong (KHQR SDK / Bakong Open API) | Generate a real KHQR for the amount due, then confirm payment by polling the transaction's MD5 hash |
+| ABA | ABA PayWay | Create the payment server-side and confirm it with PayWay's callback |
+| ACLEDA | ACLEDA e-commerce gateway | Create the payment server-side and confirm it with the gateway's callback |
+| Wing | Wing Bank online payment API | Create the payment server-side and confirm it with Wing's callback |
+| Card | Any card processor with hosted fields (for example PayWay cards) | Never let card numbers touch this server. Use the processor's hosted fields and confirm the charge with its webhook |
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+In every case, book the seats as **pending** first. Set `paid_at`, and store the provider's transaction ID in a column you add for it, only when the provider's signed callback or webhook arrives, never because the browser says payment succeeded. The payment method names live in `app/PaymentMethod.php`, and `BookingController::store` is where a pending payment would be created.
+
+The partner logos in `public/partners` are trademarks of their owners. Get each partner's permission before showing them on a live site.
+
+## Coupons
+
+- Codes are stored in capitals, and travellers can type them in any case.
+- A percentage coupon is capped at 100%, and no discount is larger than the booking total.
+- The checkout previews a coupon through `GET /coupons/quote`. The booking checks it again inside the same database transaction, locks the coupon row and counts one use. Two people cannot use the last remaining use at the same time.
+- The discount is stored on the booking rows: `coupon` and `discount`. Payment totals in the panel subtract it.
+
+## Languages
+
+Khmer is the source language, and English translations live in `lang/en.json`. In Blade, wrap text in `__('…')` with the Khmer sentence as the key. In JavaScript, use `t('…')` from `public/i18n.js`, which reads the same file. The admin panel is Khmer only.
+
+## How it is built
+
+- Laravel 13, SQLite and Blade components. There is no front-end framework.
+- Plain ES modules in `public/`. The 3D vehicles use three.js (vendored in `public/three`):
+  - `exterior.js` holds the shared coach body.
+  - `coach.js` builds the sleeper coach.
+  - `seated.js` builds the bus and the minivan.
+  - `scenery.js` and `roadside.js` build the road.
+- Leaflet (vendored in `public/leaflet`) draws the live map. Map tiles come from © OpenStreetMap contributors.
+- `public/booking.css` styles the public site and `public/panel.css` styles the admin panel. Both follow the logo colours: navy `#03143b` and orange `#ee5b00`. The brand colour saved in **Branding** tints the public site.
+
+## Tests
+
+```bash
+php artisan test --compact
+vendor/bin/pint --dirty
+```
+
+The feature tests cover:
+- booking and seat locking;
+- payments and coupons;
+- customer accounts;
+- the admin panel;
+- the live map;
+- both languages.
+
+## Credits
+
+- [Laravel](https://laravel.com), MIT licence.
+- [three.js](https://threejs.org), MIT licence.
+- [Leaflet](https://leafletjs.com), BSD-2-Clause licence.
+- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL licence.
+- HDRI and textures from [Poly Haven](https://polyhaven.com), CC0.

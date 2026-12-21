@@ -448,7 +448,7 @@ export function createRoadside({ground, speed, horizon}){
 
     return {
         group,
-        /** Moves everything towards the back of the coach, wrapping at the horizon. */
+        /** Scrolls the roadside toward the front of the coach. */
         scroll(seconds){
             for(const model of kinds.values()){
                 for(const item of model.items){

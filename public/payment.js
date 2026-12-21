@@ -1,5 +1,7 @@
 /**
- * Checkout in two steps: the traveller's details, then how they pay.
+ * Checkout in three steps: an account (guests sign in or register without
+ * losing the places they chose), the traveller's details, then how they pay,
+ * with an optional coupon checked by the server.
  * KHQR and the bank apps show a payment QR with a countdown, cards get a
  * live preview with number checks, and cash keeps the seat until boarding.
  *
@@ -15,6 +17,9 @@ const part=name=>dialog.querySelector(`[data-part="${name}"]`);
 const banks={aba:'ABA Mobile',acleda:'ACLEDA mobile',wing:'Wing Bank'};
 const minutesToPay=15;
 let total=0, reference='', countdown=null, deadline=0;
+let user=window.NhaTrip?.user ?? null, discount=0;
+const steps=['account','traveller','payment'];
+const due=()=>total-discount;
 
 const riel=amount=>amount.toLocaleString('en-US')+' ៛';
 const dollars=amount=>'≈ $'+(amount/(window.NhaTrip?.rielPerDollar ?? 4100)).toFixed(2);
@@ -24,17 +29,40 @@ const method=()=>form.querySelector('[name=payment]:checked')?.value ?? 'khqr';
 export function openCheckout({amount,code}){
     total=amount;
     reference=code+'-'+amount+'-'+Date.now().toString(36);
-    for(const target of dialog.querySelectorAll('[data-amount]'))target.textContent=riel(amount);
-    for(const target of dialog.querySelectorAll('[data-dollars]'))target.textContent=dollars(amount);
+    removeCoupon();
     busy(false);
-    show('traveller');
+    prefill();
+    show(user ? 'traveller' : 'account');
+}
+
+/** Every place the amount appears: the summary, the KHQR card and the pay button. */
+function paintAmounts(){
+    for(const target of dialog.querySelectorAll('[data-amount]'))target.textContent=riel(due());
+    for(const target of dialog.querySelectorAll('[data-dollars]'))target.textContent=dollars(due());
+    dialog.querySelector('[data-subtotal]').textContent=riel(total);
+    dialog.querySelector('[data-grand]').textContent=riel(due());
+    dialog.querySelector('[data-discount]').textContent='− '+riel(discount);
+    dialog.querySelector('[data-coupon-code]').textContent=couponField.value;
+    for(const line of dialog.querySelectorAll('.discount-line'))line.hidden=!discount;
+    document.querySelector('#tripTotal').textContent=riel(due());
+}
+
+/** A signed-in traveller's own details fill any traveller field still empty. */
+function prefill(){
+    if(!user)return;
+    dialog.querySelector('[data-account-step]').textContent=user.name;
+    for(const field of ['name','phone','email']){
+        const input=form.querySelector(`[name=${field==='name'?'passenger':field}]`);
+        if(input && !input.value && user[field])input.value=user[field];
+    }
 }
 
 function show(name){
-    for(const section of ['traveller','payment'])part(section).hidden=section!==name;
+    for(const section of steps)part(section).hidden=section!==name;
+    const at=steps.indexOf(name);
     dialog.querySelectorAll('.pay-steps li').forEach((step,i)=>{
-        step.classList.toggle('on',i===(name==='payment'?1:0));
-        step.classList.toggle('done',name==='payment' && i===0);
+        step.classList.toggle('on',i===at);
+        step.classList.toggle('done',i<at || (i===0 && !!user));
     });
     if(name==='payment'){
         choose();
@@ -76,7 +104,7 @@ function label(){
     dialog.querySelector('[data-pay-label]').textContent=
         chosen==='khqr' ? t('ខ្ញុំបានបង់រួច') :
         chosen in banks ? t('បើក :bank',{bank:banks[chosen]}) :
-        chosen==='card' ? t('បង់ :amount',{amount:riel(total)}) :
+        chosen==='card' ? t('បង់ :amount',{amount:riel(due())}) :
         t('កក់ ហើយបង់ពេលឡើងរថយន្ត');
 }
 
@@ -210,7 +238,12 @@ if(form){
     });
 
     form.addEventListener('submit',event=>{
-        // Enter on the first step moves on to payment instead of booking.
+        // Enter on an earlier step moves on instead of booking.
+        if(!part('account').hidden){
+            event.preventDefault();
+            signIn();
+            return;
+        }
         if(part('payment').hidden){
             event.preventDefault();
             toPayment();
@@ -250,4 +283,116 @@ function busy(on,message=''){
     button.classList.toggle('busy',on);
     if(on)dialog.querySelector('[data-pay-label]').textContent=message;
     else label();
+}
+
+/* ---------- Account step ---------- */
+let accountTab='login';
+const accountButton=dialog?.querySelector('#accountGo');
+const accountError=dialog?.querySelector('.account-error');
+
+function switchTab(name){
+    accountTab=name;
+    for(const tab of dialog.querySelectorAll('[data-tab]'))tab.setAttribute('aria-selected',String(tab.dataset.tab===name));
+    for(const fields of dialog.querySelectorAll('[data-form]'))fields.hidden=fields.dataset.form!==name;
+    accountButton.textContent=(name==='login' ? t('ចូលគណនី') : t('បង្កើតគណនី'))+' →';
+    accountError.hidden=true;
+    dialog.querySelector(`[data-form="${name}"] input`)?.focus();
+}
+
+/** Signs in or registers in the background so the chosen places are kept. */
+async function signIn(){
+    const fields=dialog.querySelector(`[data-form="${accountTab}"]`);
+    const payload=Object.fromEntries([...fields.querySelectorAll('[data-field]')].map(input=>[input.dataset.field,input.value]));
+    if(accountTab==='login')payload.remember=true;
+    accountButton.disabled=true;
+    accountError.hidden=true;
+    try{
+        const response=await fetch(fields.dataset.action,{
+            method:'POST',
+            headers:{'Accept':'application/json','Content-Type':'application/json','X-CSRF-TOKEN':form.querySelector('[name=_token]').value},
+            body:JSON.stringify(payload),
+        });
+        const body=await response.json().catch(()=>({}));
+        if(!response.ok){
+            accountError.textContent=response.status===419 ? t('ទំព័រនេះចាស់ពេក។ សូមផ្ទុកទំព័រឡើងវិញ។')
+                : Object.values(body.errors ?? {})[0]?.[0] ?? body.message ?? t('មិនអាចចូលគណនីបានទេ។ សូមព្យាយាមម្ដងទៀត។');
+            accountError.hidden=false;
+            return;
+        }
+        user=body.user;
+        for(const token of document.querySelectorAll('input[name=_token]'))token.value=body.token;
+        prefill();
+        show('traveller');
+    }catch{
+        accountError.textContent=t('មិនអាចភ្ជាប់បានទេ។ សូមពិនិត្យអ៊ីនធឺណិត។');
+        accountError.hidden=false;
+    }finally{
+        accountButton.disabled=false;
+    }
+}
+
+/* ---------- Coupon ---------- */
+const couponInput=dialog?.querySelector('#couponCode');
+const couponField=dialog?.querySelector('#couponField');
+const couponButton=dialog?.querySelector('#applyCoupon');
+const couponResult=dialog?.querySelector('.coupon-result');
+
+function couponMessage(text,good){
+    couponResult.textContent=text;
+    couponResult.classList.toggle('good',good);
+    couponResult.hidden=!text;
+}
+
+function removeCoupon(){
+    discount=0;
+    couponField.value='';
+    couponInput.value='';
+    couponInput.readOnly=false;
+    couponButton.textContent=t('ប្រើ');
+    couponMessage('',false);
+    paintAmounts();
+}
+
+/** Asks the server what the coupon takes off; the booking checks it again. */
+async function applyCoupon(){
+    if(couponField.value)return removeCoupon();
+    const code=couponInput.value.trim();
+    if(!code)return couponInput.focus();
+    couponButton.disabled=true;
+    try{
+        const url=new URL(window.NhaTrip.couponUrl,location.href);
+        url.search=new URLSearchParams({code,amount:total});
+        const response=await fetch(url,{headers:{Accept:'application/json'}});
+        const body=await response.json().catch(()=>({}));
+        if(!response.ok){
+            couponMessage(Object.values(body.errors ?? {})[0]?.[0] ?? body.message ?? t('រកមិនឃើញគូប៉ុងនេះទេ។'),false);
+            return;
+        }
+        discount=body.discount;
+        couponField.value=body.code;
+        couponInput.value=body.code;
+        couponInput.readOnly=true;
+        couponButton.textContent=t('ដកចេញ');
+        couponMessage(t('គូប៉ុង :code · បញ្ចុះ :offer',{code:body.code,offer:body.offer}),true);
+        // A new amount needs a new payment code.
+        reference+='~'+discount;
+        paintAmounts();
+        if(!dialog.querySelector('[data-panel="qr"]').hidden)drawCode();
+        label();
+    }catch{
+        couponMessage(t('មិនអាចភ្ជាប់បានទេ។ សូមពិនិត្យអ៊ីនធឺណិត។'),false);
+    }finally{
+        couponButton.disabled=false;
+    }
+}
+
+if(form){
+    for(const tab of dialog.querySelectorAll('[data-tab]'))tab.onclick=()=>switchTab(tab.dataset.tab);
+    accountButton.onclick=signIn;
+    couponButton.onclick=applyCoupon;
+    couponInput.addEventListener('keydown',event=>{
+        if(event.key!=='Enter')return;
+        event.preventDefault();
+        applyCoupon();
+    });
 }

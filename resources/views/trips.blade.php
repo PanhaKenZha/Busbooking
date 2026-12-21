@@ -8,18 +8,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NhaTrip · {{ __('កក់សំបុត្ររថយន្តក្រុង និងមីនីវ៉ាន់ក្នុងកម្ពុជា ទៅឡាវ និងវៀតណាម') }}</title>
+<title>{{ config('nhatrip.brand') }} · {{ __('កក់សំបុត្ររថយន្តក្រុង និងមីនីវ៉ាន់ក្នុងកម្ពុជា ទៅឡាវ និងវៀតណាម') }}</title>
 <meta name="description" content="{{ __('កក់សំបុត្ររថយន្តក្រុង គ្រែគេង និងមីនីវ៉ាន់ ជ្រើសកន្លែងក្នុង 3D ហើយតាមដានរថយន្តលើផែនទីផ្ទាល់។') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/booking.css">
-<meta name="color-scheme" content="light dark">
-<script>document.documentElement.dataset.theme = localStorage.getItem('nhatrip-theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>
-<link rel="icon" type="image/svg+xml" href="/logo-mark.svg">
+<x-theme-head />
 <link rel="stylesheet" href="/leaflet/leaflet.css">
 <script src="/leaflet/leaflet.js" defer></script>
-<script>window.NhaTrip = {phrases: @json((object) app('translator')->getLoader()->load(app()->getLocale(), '*', '*')), rielPerDollar: {{ config('nhatrip.riel_per_dollar') }}};</script>
+<script>window.NhaTrip = {phrases: @json((object) app('translator')->getLoader()->load(app()->getLocale(), '*', '*')), rielPerDollar: {{ config('nhatrip.riel_per_dollar') }}, user: @json(auth()->user()?->only(['name', 'email', 'phone'])), couponUrl: @json(route('coupons.quote'))};</script>
+<script type="module" src="/site.js"></script>
 <script type="importmap">{"imports":{"three":"/three/three.module.min.js"}}</script>
 <script type="module" src="/booking.js"></script>
 <script type="module" src="/live-map.js"></script>
@@ -46,7 +45,7 @@
 </div>
 
 <header class="topbar">
-    <a href="/" class="brand"><img class="mark" src="/logo-mark.svg" alt="" width="34" height="34"> NhaTrip</a>
+    <a href="/" class="brand"><x-brand tone="auto" /></a>
     <nav class="links" aria-label="{{ __('ម៉ឺនុយ') }}">
         <a href="#results">{{ __('ជើងរថយន្ត') }}</a>
         <a href="#live">{{ __('ផែនទីផ្ទាល់') }}</a>
@@ -54,10 +53,8 @@
         <a href="#help">{{ __('ជំនួយ') }}</a>
     </nav>
     <x-language-switch class="top" />
-    <button id="theme" type="button" aria-label="{{ __('ប្ដូរពន្លឺ ឬងងឹត') }}" title="{{ __('ប្ដូរពន្លឺ ឬងងឹត') }}">
-        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
-        <svg class="moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6a8.6 8.6 0 1 0 11 11z"/></svg>
-    </button>
+    <x-theme-toggle />
+    <x-account-menu />
     <ol class="steps" aria-label="{{ __('ដំណាក់កាលកក់') }}">
         <li><i>1</i><span>{{ __('ជើងរថយន្ត') }}</span></li>
         <li><i>2</i><span>{{ __('ជ្រើសកន្លែង') }}</span></li>
@@ -70,7 +67,7 @@
 <main>
 <section id="departures">
     <div class="hero">
-        <small>{{ __('NhaTrip · ធ្វើដំណើរទូទាំងកម្ពុជា ទៅឡាវ និងវៀតណាម') }}</small>
+        <small>{{ str_replace('NhaTrip',config('nhatrip.brand'),__('NhaTrip · ធ្វើដំណើរទូទាំងកម្ពុជា ទៅឡាវ និងវៀតណាម')) }}</small>
         <h1>{!! __('កក់សំបុត្ររថយន្ត<br>ទៅគ្រប់ទិសទី') !!}</h1>
         <p class="facts">
             <span>{!! __(':count ទីក្រុង', ['count' => '<b>'.$network['cities'].'</b>']) !!}</span>
@@ -284,7 +281,7 @@
         <footer id="help" class="site">
             <div class="footer-top">
                 <div class="about">
-                    <a href="/" class="brand"><img class="mark" src="/logo-mark.svg" alt="" width="34" height="34"> NhaTrip</a>
+                    <a href="/" class="brand"><x-brand tone="dark" /></a>
                     <p>{{ __('សំបុត្រត្រូវបានបញ្ជាក់ភ្លាមៗ។ បង់ប្រាក់នៅពេលឡើងរថយន្ត។ សូមមកដល់ស្ថានីយមុនម៉ោងចេញ ៣០ នាទី ហើយបង្ហាញលេខកូដកក់។') }}</p>
                     <p class="passport">{{ __('ធ្វើដំណើរទៅឡាវ ឬវៀតណាម៖ សូមយកលិខិតឆ្លងដែនដែលនៅសុពលភាពយ៉ាងហោចណាស់ ៦ ខែ។') }}</p>
                     <x-language-switch />
@@ -312,13 +309,13 @@
             <section class="partners" aria-labelledby="partnersTitle">
                 <h3 id="partnersTitle">{{ __('ដៃគូទូទាត់') }} <small>{{ __('បង់ពេលឡើងរថយន្តតាមរយៈ') }}</small></h3>
                 <ul>
-                    @foreach(config('nhatrip.payment_partners') as [$name, $kind, $logo])
+                    @foreach(config('nhatrip.enabled_partners') as [$name, $kind, $logo])
                         <li title="{{ __($name) }}"><img src="/partners/{{ $logo }}" alt="{{ __($name) }}" height="34" loading="lazy"><small>{{ __($kind) }}</small></li>
                     @endforeach
                 </ul>
             </section>
             <div class="footer-bottom">
-                <span>© {{ now()->year }} NhaTrip · {{ __('ធ្វើដំណើរទូទាំងកម្ពុជា ឡាវ និងវៀតណាម') }}</span>
+                <span>© {{ now()->year }} {{ config('nhatrip.brand') }} · {{ __('ធ្វើដំណើរទូទាំងកម្ពុជា ឡាវ និងវៀតណាម') }}</span>
                 <span>{{ __('តម្លៃគិតជារៀល · ប្រហែលជាដុល្លារ') }}</span>
             </div>
         </footer>
@@ -367,10 +364,37 @@
         </header>
         <div class="form-body">
             <ol class="pay-steps" aria-hidden="true">
-                <li class="on"><i>1</i>{{ __('អ្នកដំណើរ') }}</li>
-                <li><i>2</i>{{ __('ការបង់ប្រាក់') }}</li>
+                <li @guest class="on" @else class="done" @endguest><i>1</i><span data-account-step>{{ auth()->user()?->name ?? __('គណនី') }}</span></li>
+                <li><i>2</i>{{ __('អ្នកដំណើរ') }}</li>
+                <li><i>3</i>{{ __('ការបង់ប្រាក់') }}</li>
             </ol>
-            <section data-part="traveller">
+            {{-- Guests sign in or register here, so the places they chose are kept. --}}
+            <section data-part="account" @auth hidden @endauth>
+                <h3>{{ __('ចូលគណនីដើម្បីកក់') }}</h3>
+                <p class="account-lead">{{ __('សំបុត្ររបស់អ្នកនឹងត្រូវរក្សាទុកក្នុងគណនី ហើយព័ត៌មានរបស់អ្នកនឹងត្រូវបំពេញដោយស្វ័យប្រវត្តិ។') }}</p>
+                <div class="account-tabs" role="tablist">
+                    <button type="button" role="tab" aria-selected="true" data-tab="login">{{ __('ចូលគណនី') }}</button>
+                    <button type="button" role="tab" aria-selected="false" data-tab="register">{{ __('បង្កើតគណនី') }}</button>
+                </div>
+                <div class="account-fields" data-form="login" data-action="{{ route('account.login.store') }}">
+                    <label>{{ __('អ៊ីមែល') }}<input type="email" data-field="email" autocomplete="email"></label>
+                    <label>{{ __('ពាក្យសម្ងាត់') }}<input type="password" data-field="password" autocomplete="current-password"></label>
+                </div>
+                <div class="account-fields" data-form="register" data-action="{{ route('account.register.store') }}" hidden>
+                    <label>{{ __('ឈ្មោះពេញ') }}<input data-field="name" autocomplete="name" maxlength="100"></label>
+                    <div class="pair">
+                        <label>{{ __('អ៊ីមែល') }}<input type="email" data-field="email" autocomplete="email"></label>
+                        <label>{{ __('លេខទូរស័ព្ទ') }}<input type="tel" data-field="phone" autocomplete="tel" placeholder="012 345 678"></label>
+                    </div>
+                    <div class="pair">
+                        <label>{{ __('ពាក្យសម្ងាត់') }}<input type="password" data-field="password" autocomplete="new-password" minlength="8"></label>
+                        <label>{{ __('បញ្ជាក់ពាក្យសម្ងាត់') }}<input type="password" data-field="password_confirmation" autocomplete="new-password" minlength="8"></label>
+                    </div>
+                </div>
+                <p class="account-error" role="alert" hidden></p>
+                <button type="button" class="primary" id="accountGo">{{ __('ចូលគណនី') }} →</button>
+            </section>
+            <section data-part="traveller" @guest hidden @endguest>
                 <h3 id="checkoutTitle">{{ __('ព័ត៌មានអ្នកដំណើរ') }}</h3>
                 <label>{{ __('ឈ្មោះអ្នកដំណើរ') }}<input name="passenger" required maxlength="100" autocomplete="name" placeholder="{{ __('ឈ្មោះពេញ') }}" value="{{ old('passenger') }}"></label>
                 <fieldset class="gender">
@@ -392,9 +416,10 @@
                 <h3>{{ __('ជ្រើសវិធីបង់ប្រាក់') }}</h3>
                 <fieldset class="methods">
                     <legend class="sr-only">{{ __('វិធីបង់ប្រាក់') }}</legend>
-                    @foreach(PaymentMethod::cases() as $method)
+                    @foreach(config('nhatrip.methods') as $methodKey)
+                        @php($method = PaymentMethod::from($methodKey))
                         <label class="method">
-                            <input type="radio" name="payment" value="{{ $method->value }}" required @checked(old('payment', 'khqr') === $method->value)>
+                            <input type="radio" name="payment" value="{{ $method->value }}" required @checked((in_array(old('payment'),config('nhatrip.methods'),true) ? old('payment') : config('nhatrip.methods')[0]) === $method->value)>
                             <span>
                                 <span class="logos">@foreach($method->logos() as $logo)<img src="/partners/{{ $logo }}" alt="" height="24">@endforeach</span>
                                 <b>{{ $method->label() }}</b>
@@ -407,7 +432,7 @@
                 <div class="pay-panel khqr" data-panel="qr">
                     <div class="khqr-card">
                         <header><img src="/partners/khqr.svg" alt="KHQR" height="22"></header>
-                        <p class="merchant">NhaTrip</p>
+                        <p class="merchant">{{ config('nhatrip.brand') }}</p>
                         <p class="amount"><b data-amount></b> <small data-dollars></small></p>
                         <div class="qr" aria-label="{{ __('កូដ QR សម្រាប់បង់ប្រាក់') }}" role="img"></div>
                         <p class="expires">{{ __('កូដផុតកំណត់ក្នុង') }} <b data-countdown>15:00</b></p>
@@ -442,6 +467,20 @@
                     <p class="note">{{ __('កន្លែងរបស់អ្នកត្រូវបានរក្សាទុក។ សូមបង់ប្រាក់នៅបញ្ជរស្ថានីយ យ៉ាងហោចណាស់ ៣០ នាទីមុនម៉ោងចេញ ពុំនោះទេកន្លែងអាចត្រូវលក់បន្ត។') }}</p>
                 </div>
 
+                <div class="coupon">
+                    <label for="couponCode">{{ __('មានគូប៉ុងបញ្ចុះតម្លៃ?') }}</label>
+                    <div class="coupon-row">
+                        <input id="couponCode" autocomplete="off" maxlength="32" placeholder="NHA-XXXXXX">
+                        <button type="button" id="applyCoupon">{{ __('ប្រើ') }}</button>
+                    </div>
+                    <input type="hidden" name="coupon" id="couponField">
+                    <p class="coupon-result" role="status" hidden></p>
+                </div>
+                <dl class="pay-sum">
+                    <dt>{{ __('តម្លៃសំបុត្រ') }}</dt><dd data-subtotal></dd>
+                    <dt class="discount-line" hidden>{{ __('បញ្ចុះតម្លៃ') }} <span data-coupon-code></span></dt><dd class="discount-line" data-discount hidden></dd>
+                    <dt class="grand">{{ __('ត្រូវបង់') }}</dt><dd class="grand" data-grand></dd>
+                </dl>
                 <p class="demo">{{ __('កំណែសាកល្បង · មិនមានការកាត់ប្រាក់ពិតទេ') }}</p>
                 <button class="primary pay-button" id="payNow"><span data-pay-label></span></button>
                 <button type="button" class="link back-link" id="backToTraveller">← {{ __('កែព័ត៌មានអ្នកដំណើរ') }}</button>
@@ -454,7 +493,7 @@
 @if($ticket = session('ticket'))
 <dialog class="notice ticket" aria-labelledby="ticketTitle">
     <header>
-        <span class="brand"><img class="mark" src="/logo-mark.svg" alt="" width="34" height="34"> NhaTrip</span>
+        <span class="brand"><x-brand tone="dark" /></span>
         <b>{{ __('សំបុត្រអេឡិចត្រូនិច') }}</b>
         <em>{{ __('បានបញ្ជាក់') }}</em>
     </header>
@@ -477,7 +516,10 @@
             <li>{{ __(':noun :seat បានកក់រួចរាល់', ['noun' => $ticket['seatNoun'], 'seat' => $row['label']]) }}<code>{{ $row['reference'] }}</code></li>
         @endforeach
     </ul>
-    <p class="total">{{ __('សរុប') }} <b>{{ number_format(count($ticket['rows']) * $ticket['fare']) }} ៛</b> ·
+    @if(($ticket['discount'] ?? 0) > 0)
+        <p class="discount-note">{{ __('គូប៉ុង :code · បញ្ចុះ :amount ៛', ['code' => $ticket['coupon'], 'amount' => number_format($ticket['discount'])]) }}</p>
+    @endif
+    <p class="total">{{ __('សរុប') }} <b>{{ number_format(count($ticket['rows']) * $ticket['fare'] - ($ticket['discount'] ?? 0)) }} ៛</b> ·
         @if($ticket['paid'] ?? false)
             <span class="paid">{{ __('បានបង់តាម :method', ['method' => $ticket['payment']]) }}</span> <small>({{ __('សាកល្បង') }})</small>
         @else

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Gender;
+use App\Models\Coupon;
 use App\Models\Trip;
 use App\PaymentMethod;
 use App\Place;
@@ -15,6 +16,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class BookingController extends Controller
@@ -44,7 +46,7 @@ class BookingController extends Controller
         $from = $filters['from'] ?? self::DEFAULT_ROUTE[0];
         $to = $filters['to'] ?? ($request->filled('from') ? null : self::DEFAULT_ROUTE[1]);
 
-        $routeTrips = Trip::query()
+        $routeTrips = Trip::query()->where('on_sale', true)
             ->where('origin', $from)
             ->when($to, fn ($query) => $query->where('destination', $to))
             ->orderBy('departs_at')
@@ -53,6 +55,7 @@ class BookingController extends Controller
         // Sold seats per departure, keyed by seat number with the traveller's
         // gender (null for bookings made before gender was asked).
         $reserved = DB::table('bookings')
+            ->whereNull('cancelled_at')
             ->where('day', $day)
             ->whereIn('service', $available->pluck('code'))
             ->get(['service', 'seat', 'gender'])
@@ -92,8 +95,8 @@ class BookingController extends Controller
             'dates' => $this->dateStrip($routeTrips),
             'network' => [
                 'cities' => count($cities),
-                'routes' => Trip::query()->distinct()->get(['origin', 'destination'])->count(),
-                'departures' => Trip::query()->count(),
+                'routes' => Trip::query()->where('on_sale', true)->distinct()->get(['origin', 'destination'])->count(),
+                'departures' => Trip::query()->where('on_sale', true)->count(),
             ],
         ]);
     }
@@ -113,7 +116,9 @@ class BookingController extends Controller
             'gender' => ['required', Rule::enum(Gender::class)],
             'phone' => ['required', 'string', 'regex:/^\+?[0-9 ()-]{8,20}$/'],
             'email' => ['required', 'email', 'max:254'],
-            'payment' => ['required', Rule::enum(PaymentMethod::class)],
+            'payment' => ['required', Rule::enum(PaymentMethod::class), Rule::in(config('nhatrip.methods'))],
+            'quoted_fare' => ['sometimes', 'integer', 'in:'.$trip->fare],
+            'coupon' => ['nullable', 'string', 'max:32'],
         ]);
         $payment = PaymentMethod::from($data['payment']);
         $seats = $data['seats'] ?? [$data['seat']];
@@ -128,12 +133,26 @@ class BookingController extends Controller
                 'phone' => $data['phone'],
                 'email' => $data['email'],
                 'payment' => $payment->value,
+                'fare' => $trip->fare,
                 'paid_at' => $payment->paysNow() ? now() : null,
                 'reference' => (string) Str::uuid(),
+                'user_id' => $request->user()->id,
+                'coupon' => null,
+                'discount' => 0,
             ];
         }
+        $subtotal = $trip->fare * count($rows);
         try {
-            DB::table('bookings')->insert($rows);
+            $discount = DB::transaction(function () use ($trip, &$rows, $data, $subtotal): int {
+                $latest = Trip::query()->lockForUpdate()->findOrFail($trip->id);
+                if (! $latest->on_sale || $latest->code !== $trip->code || $latest->fare !== $trip->fare) {
+                    throw ValidationException::withMessages(['service' => __('ជើងរថយន្ត ឬតម្លៃបានផ្លាស់ប្តូរ។ សូមស្វែងរកឡើងវិញ។')]);
+                }
+                $discount = filled($data['coupon'] ?? null) ? $this->redeem($data['coupon'], $subtotal, $rows) : 0;
+                DB::table('bookings')->insert($rows);
+
+                return $discount;
+            });
         } catch (UniqueConstraintViolationException) {
             return back()->withErrors(__('កន្លែងនេះត្រូវបានកក់រួចហើយ។ សូមជ្រើសរើសកន្លែងផ្សេង។'))->withInput();
         }
@@ -157,11 +176,37 @@ class BookingController extends Controller
             'phone' => $data['phone'],
             'payment' => $payment->label(),
             'paid' => $payment->paysNow(),
+            'coupon' => $rows[0]['coupon'],
+            'discount' => $discount,
             'rows' => array_map(fn (array $row): array => [
                 'label' => $trip->vehicle->seatLabel((int) $row['seat']),
                 'reference' => $row['reference'],
             ], $rows),
         ]);
+    }
+
+    /**
+     * Checks a coupon under lock, counts one use, and spreads its discount
+     * over the booked places so each ticket records what was paid for it.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function redeem(string $code, int $subtotal, array &$rows): int
+    {
+        $coupon = Coupon::query()->where('code', strtoupper(trim($code)))->lockForUpdate()->first();
+        $problem = $coupon ? $coupon->problemWith($subtotal) : __('រកមិនឃើញគូប៉ុងនេះទេ។');
+        if ($problem !== null) {
+            throw ValidationException::withMessages(['coupon' => $problem]);
+        }
+        $discount = $coupon->discountFor($subtotal);
+        $coupon->increment('used');
+        $share = intdiv($discount, count($rows));
+        foreach ($rows as $i => $row) {
+            $rows[$i]['coupon'] = $coupon->code;
+            $rows[$i]['discount'] = $share + ($i === 0 ? $discount - $share * count($rows) : 0);
+        }
+
+        return $discount;
     }
 
     /**

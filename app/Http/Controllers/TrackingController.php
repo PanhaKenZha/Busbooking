@@ -19,7 +19,7 @@ class TrackingController extends Controller
         $now = now()->toImmutable();
         $days = [$now->subDay()->toDateString(), $now->toDateString()];
 
-        $vehicles = Trip::query()->orderBy('departs_at')->get()
+        $vehicles = Trip::query()->where('on_sale', true)->orderBy('departs_at')->get()
             ->flatMap(fn (Trip $trip): Collection => collect($days)
                 ->filter(fn (string $day): bool => $trip->departureOn($day)->lte($now) && $trip->arrivalOn($day)->gt($now))
                 ->map(fn (string $day): array => [

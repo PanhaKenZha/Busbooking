@@ -89,7 +89,7 @@ export function exteriorDetails({mesh,box,disk,merge,pattern,text,ink,chrome}){
      * lamps, rabbit-ear mirrors and alloy wheels. The sleeper has a raised
      * front roof over its upper deck; the seated coach a flat single-deck roof.
      */
-    function coachBody(group,{color=0x213d84,raisedFront=true,frontWordmark=true}={}){
+    function coachBody(group,{color=0x213d84,raisedFront=true,frontWordmark=true,brand='NhaTrip'}={}){
         const paint=new T.MeshPhysicalMaterial({color,metalness:.45,roughness:.26,clearcoat:1,clearcoatRoughness:.06,envMapIntensity:1.6});
         const tint=new T.MeshPhysicalMaterial({color:0x192842,metalness:.63,roughness:.04,clearcoat:1,envMapIntensity:2.2});
         const amber=new T.MeshBasicMaterial({color:0xffad3b});
@@ -139,7 +139,7 @@ export function exteriorDetails({mesh,box,disk,merge,pattern,text,ink,chrome}){
         glazing.lineTo(-7.212,1.34);
         extrude(glazing,2.96,tint);
         windshield(group,-7.285,2.475,2.91,2.24,.19);
-        if(frontWordmark)text(group,'NhaTrip',-7.22,3.4,0,2.2,.36,-Math.PI/2);
+        if(frontWordmark)text(group,brand,-7.22,3.4,0,2.2,.36,-Math.PI/2);
         // Front mask: grille with gold trim, badge, bumper and LED headlamps.
         box(group,ink,nose-.005,.62,0,.03,.2,2.1,.02);
         for(let j=0;j<3;j++) box(group,chrome,nose-.02,.56+j*.06,0,.01,.012,1.9);
@@ -150,7 +150,7 @@ export function exteriorDetails({mesh,box,disk,merge,pattern,text,ink,chrome}){
         // Rear: AC pod on the roof, tinted rear window, tail lamps and bumper.
         box(group,paint,4.4,3.97,0,3.6,.2,2.3,.09);
         box(group,tint,7.065,3,0,.02,.85,2.5,.04);
-        text(group,'NhaTrip',7.07,2.2,0,2.6,.43,Math.PI/2,0,'italic bold 100px Arial');
+        text(group,brand,7.07,2.2,0,2.6,.43,Math.PI/2,0,'italic bold 100px Arial');
         box(group,ink,7,.38,0,.16,.12,2.95,.04);
 
         // Side livery: cream swoosh, gold pinstripe, luggage bays and markers.
@@ -194,7 +194,7 @@ export function exteriorDetails({mesh,box,disk,merge,pattern,text,ink,chrome}){
             c.drawImage(livery,0,0);
             c.setTransform(1,0,0,1,0,0);
             c.fillStyle='white'; c.font='italic bold 94px Arial'; c.textAlign='center';
-            c.fillText('NhaTrip',s>0?u(-.9):2048-u(-.9),w(1.3125));
+            c.fillText(brand,s>0?u(-.9):2048-u(-.9),w(1.3125),800);
             const map=new T.CanvasTexture(surface);
             map.colorSpace=T.SRGBColorSpace;
             map.anisotropy=4;
